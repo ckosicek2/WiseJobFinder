@@ -6,11 +6,80 @@ if (jh.f && jh.f.leadStatus === undefined) jh.f.leadStatus = 'todo';
 const leadStage = (rows) => rows.filter((r) => (jh.f.leadView === 'notq') === isNotQualified(r));
 const leadView = (rows) => leadStage(rows).filter((r) => (!jh.f.leadStatus || r.lead_group === jh.f.leadStatus) && (!jh.f.leadOrigin || r.origin_group === jh.f.leadOrigin));
 const fLeadOrigin = document.getElementById('f-leadorigin');
-if (fLeadOrigin) fLeadOrigin.addEventListener('change', () => { jh.f.leadOrigin = fLeadOrigin.value; dash.draw('leadsBody'); dash.draw('leadsEmpty'); });
+if (fLeadOrigin) fLeadOrigin.addEventListener('change', () => { jh.f.leadOrigin = fLeadOrigin.value; redrawLeads(); });
 const fLead = document.getElementById('f-leadview');
-if (fLead) fLead.addEventListener('change', () => { jh.f.leadView = fLead.value; dash.draw('leadsBody'); dash.draw('leadsEmpty'); });
+if (fLead) fLead.addEventListener('change', () => { jh.f.leadView = fLead.value; redrawLeads(); });
 const fLeadStatus = document.getElementById('f-leadstatus');
-if (fLeadStatus) fLeadStatus.addEventListener('change', () => { jh.f.leadStatus = fLeadStatus.value; dash.draw('leadsBody'); dash.draw('leadsEmpty'); });
+if (fLeadStatus) fLeadStatus.addEventListener('change', () => { jh.f.leadStatus = fLeadStatus.value; redrawLeads(); });
+if (jh.f.leadSort === undefined) jh.f.leadSort = null;
+// The chosen sort is saved as a row in the prefs store, so it stays the same after a refresh.
+const loadLeadSort = () => {
+  if (jh.f.leadSortLoaded) return;
+  const prefs = jh.okRows('prefs');
+  if (!prefs) return;
+  jh.f.leadSortLoaded = true;
+  const p = prefs.find((x) => x.id === 'leadsort');
+  if (p && p.field && leadSortNames[p.field]) jh.f.leadSort = { f: p.field, dir: p.dir === 'asc' ? 'asc' : 'desc' };
+};
+const salaryTop = (s) => {
+  const nums = (String(s || '').match(/\d[\d,]*(?:\.\d+)?\s*[kK]?/g) || []).map((x) => {
+    const k = /[kK]\s*$/.test(x);
+    const v = Number(x.replace(/[^\d.]/g, ''));
+    return k ? v * 1000 : v;
+  }).filter((x) => x >= 1000);
+  return nums.length ? Math.max.apply(null, nums) : null;
+};
+const leadSortVal = {
+  found_label: (r) => String(r.found || ''),
+  score: (r) => (typeof r.score === 'number' ? r.score : null),
+  salary: (r) => salaryTop(r.salary),
+  link: (r) => String(r.source || '').toLowerCase()
+};
+const leadSorted = (rows) => {
+  loadLeadSort();
+  const s = jh.f.leadSort;
+  if (!s) return rows;
+  const get = leadSortVal[s.f] || ((r) => String(r[s.f] === null || r[s.f] === undefined ? '' : r[s.f]).toLowerCase());
+  const dir = s.dir === 'asc' ? 1 : -1;
+  const empty = (v) => v === null || v === undefined || v === '';
+  return rows.map((r, i) => ({ r: r, i: i, v: get(r) })).sort((a, b) => {
+    const ae = empty(a.v), be = empty(b.v);
+    if (ae !== be) return ae ? 1 : -1;
+    if (!ae) {
+      const c = typeof a.v === 'number' ? a.v - b.v : String(a.v).localeCompare(String(b.v));
+      if (c) return c * dir;
+    }
+    return a.i - b.i;
+  }).map((x) => x.r);
+};
+const leadSortNames = { found_label: 'Added to the board', company: 'Company', title: 'Job', origin: 'From', salary: 'Salary', location: 'Location', link: 'Link', status: 'Status', score: 'Score', note: 'Notes' };
+const leadFirstDir = (f) => ((f === 'score' || f === 'found_label' || f === 'salary') ? 'desc' : 'asc');
+const leadSortWords = (f, dir) => {
+  if (f === 'score' || f === 'salary') return dir === 'desc' ? 'highest first' : 'lowest first';
+  if (f === 'found_label') return dir === 'desc' ? 'newest first' : 'oldest first';
+  return dir === 'asc' ? 'A to Z' : 'Z to A';
+};
+const redrawLeadSort = () => { dash.draw('leadSortNote'); dash.draw('leadsBody'); };
+// Header clicks are read from the table, never written into it (the page rules reject writes inside a table outside its draw function).
+const leadTable = document.getElementById('tbl-leads');
+if (leadTable) leadTable.addEventListener('click', (e) => {
+  const th = e.target && e.target.closest ? e.target.closest('th') : null;
+  const f = th && th.dataset ? th.dataset.field : '';
+  if (!f || !leadSortNames[f]) return;
+  const s = jh.f.leadSort;
+  const first = leadFirstDir(f);
+  if (!s || s.f !== f) jh.f.leadSort = { f: f, dir: first };
+  else if (s.dir === first) jh.f.leadSort = { f: f, dir: first === 'asc' ? 'desc' : 'asc' };
+  else jh.f.leadSort = null;
+  jh.f.leadSortLoaded = true;
+  jh.save('prefs', 'leadsort', { field: jh.f.leadSort ? jh.f.leadSort.f : '', dir: jh.f.leadSort ? jh.f.leadSort.dir : '' });
+  redrawLeadSort();
+});
+dash.draw('leadSortNote', (el) => {
+  loadLeadSort();
+  const s = jh.f.leadSort;
+  el.textContent = s ? 'Sorted by ' + leadSortNames[s.f] + ', ' + leadSortWords(s.f, s.dir) + '. Click the same column title again to reverse; a third click goes back to the default order.' : 'Click any column title to sort by it. Click Score to put the highest scores first.';
+});
 const addedLabel = (r) => {
   const d = String(r.found || '');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return (r.is_new ? 'NEW ' : '') + d;
@@ -117,24 +186,39 @@ dash.draw('storyCards', (el) => {
 dash.draw('leadsEmpty', (el) => {
   const rows = jh.okRows('laneleads');
   if (!rows) { el.textContent = ''; return; }
-  const nq = rows.filter(isNotQualified).length;
-  if (fLead) { fLead.options[0].text = 'Active leads (' + (rows.length - nq) + ')'; fLead.options[1].text = 'Not qualified, score below 40 (' + nq + ')'; }
-  const staged = leadStage(rows);
-  const cnt = (g) => staged.filter((r) => r.lead_group === g).length;
-  if (fLeadStatus) {
-    const names = { todo: 'To review or apply', applied: 'Applied or further along', passed: 'Passed or closed' };
-    Array.from(fLeadStatus.options).forEach((o) => { o.text = o.value ? names[o.value] + ' (' + cnt(o.value) + ')' : 'All statuses (' + staged.length + ')'; });
-    if (fLeadStatus.value !== (jh.f.leadStatus || '')) fLeadStatus.value = jh.f.leadStatus || '';
-  }
-  if (fLeadOrigin) {
-    const on = { nightly: 'Nightly scan', you: 'You sent or pasted it', search: 'Earlier search' };
-    Array.from(fLeadOrigin.options).forEach((o) => { o.text = o.value ? on[o.value] + ' (' + staged.filter((r) => r.origin_group === o.value).length + ')' : 'All sources (' + staged.length + ')'; });
-    if (fLeadOrigin.value !== (jh.f.leadOrigin || '')) fLeadOrigin.value = jh.f.leadOrigin || '';
-  }
   const shown = leadView(rows).length;
   const none = { todo: 'Nothing left to review or apply for in this view.', applied: 'You have not applied for any lead in this view yet.', passed: 'No lead in this view is marked passed or closed.' };
   el.textContent = shown ? '' : (jh.f.leadView === 'notq' ? 'No lead has scored below 40 in this status view.' : (jh.f.leadStatus ? none[jh.f.leadStatus] : 'No active leads for this lane yet. New roles are added on your nightly schedule.'));
 });
+
+// The three filter menus are empty in index.html and filled here: a data-draw element must start empty and is the only thing its draw may write to.
+dash.draw('leadViewSelect', (sel) => {
+  const rows = jh.okRows('laneleads');
+  if (!rows) return;
+  const nq = rows.filter(isNotQualified).length;
+  sel.replaceChildren(new Option('Active leads (' + (rows.length - nq) + ')', ''), new Option('Not qualified, score below 40 (' + nq + ')', 'notq'));
+  sel.value = jh.f.leadView === 'notq' ? 'notq' : '';
+});
+
+dash.draw('leadStatusSelect', (sel) => {
+  const rows = jh.okRows('laneleads');
+  if (!rows) return;
+  const staged = leadStage(rows);
+  const names = [['todo', 'To review or apply'], ['applied', 'Applied or further along'], ['passed', 'Passed or closed']];
+  sel.replaceChildren(...names.map((n) => new Option(n[1] + ' (' + staged.filter((r) => r.lead_group === n[0]).length + ')', n[0])), new Option('All statuses (' + staged.length + ')', ''));
+  sel.value = jh.f.leadStatus || '';
+});
+
+dash.draw('leadOriginSelect', (sel) => {
+  const rows = jh.okRows('laneleads');
+  if (!rows) return;
+  const staged = leadStage(rows);
+  const on = [['nightly', 'Nightly scan'], ['you', 'You sent or pasted it'], ['search', 'Earlier search']];
+  sel.replaceChildren(new Option('All sources (' + staged.length + ')', ''), ...on.map((n) => new Option(n[1] + ' (' + staged.filter((r) => r.origin_group === n[0]).length + ')', n[0])));
+  sel.value = jh.f.leadOrigin || '';
+});
+
+const redrawLeads = () => { ['leadViewSelect', 'leadStatusSelect', 'leadOriginSelect', 'leadsBody', 'leadsEmpty'].forEach((n) => dash.draw(n)); };
 
 const openLeads = document.getElementById('open-leads');
 if (openLeads) openLeads.addEventListener('click', () => { const b = document.querySelector('.jh-tab[data-tab="leads"]'); if (b) b.click(); });
@@ -179,7 +263,7 @@ dash.draw('newLeadsBody', (el) => {
 dash.draw('leadsBody', (el) => {
   const rows = jh.okRows('laneleads');
   if (!rows) { el.replaceChildren(); return; }
-  const tr = d3.select(el).selectAll('tr').data(leadView(rows), (r) => r.id).join('tr').attr('data-key', (r) => r.id);
+  const tr = d3.select(el).selectAll('tr').data(leadSorted(leadView(rows)), (r) => r.id).join('tr').attr('data-key', (r) => r.id).order();
   const cols = [
     { f: 'found_label', cls: (v, r) => (r.is_new ? 'jh-ok' : null), widget: (td, r) => { td.textContent = addedLabel(r); } },
     { f: 'company' }, { f: 'title' },

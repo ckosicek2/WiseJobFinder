@@ -19,9 +19,9 @@ You are setting this kit up for the person you are talking to. Everything person
 3. Tell them in two or three lines what you found and what will therefore be skipped.
 4. **Create your working files from the templates** (they are git-ignored, so nothing personal can be committed by accident). Run this once; it never overwrites a file that exists:
    ```powershell
-   foreach ($p in @(@('templates/config','config'), @('templates/dashboard','dashboard'), @('templates/tracker','tracker'))) { New-Item -ItemType Directory -Force $p[1] | Out-Null; Get-ChildItem $p[0] -File | ForEach-Object { $d = Join-Path $p[1] $_.Name; if (-not (Test-Path $d)) { Copy-Item $_.FullName $d } } }
+   foreach ($p in @(@('templates/config','config'), @('templates/dashboard','dashboard'), @('templates/tracker','tracker'), @('templates/routines','routines'))) { New-Item -ItemType Directory -Force $p[1] | Out-Null; Get-ChildItem $p[0] -File | ForEach-Object { $d = Join-Path $p[1] $_.Name; if (-not (Test-Path $d)) { Copy-Item $_.FullName $d } } }
    ```
-   Then check that `config/kit.config.json`, `dashboard/runs.json` and `tracker/applications.csv` exist.
+   Then check that `config/kit.config.json`, `dashboard/runs.json`, `tracker/applications.csv` and `routines/inbox.md` exist. `routines/inbox.md` is the leads inbox: tell the candidate they can drop job links there (for example the roles LinkedIn recommends to them) and the nightly scan will review them.
 
 ## 2. The resume
 
@@ -85,7 +85,7 @@ Ask these in groups of two or three and record the answers. Offer a default for 
 
 ## 9. The nightly scan
 
-1. Read `routines/daily-lead-scan.md` aloud in summary: where it looks, how it picks candidates (title phrases) and decides fit (the description), that it adds at most `max_new_per_night` leads, scores each solo, never applies and never edits their resume. State the usage cost honestly: roughly twenty search pages plus up to eight solo reviews a night, so it will use a meaningful part of their plan; they can lower `max_new_per_night`, shorten the query lists or schedule it less often.
+1. Read `routines/daily-lead-scan.md` aloud in summary: where it looks, how it picks candidates (title phrases) and decides fit (the description), that it adds at most `max_new_per_night` leads, scores each solo, never applies and never edits their resume. State the usage cost honestly: roughly twenty search pages plus up to `max_new_per_night` solo reviews a night plus anything in the leads inbox, so it will use a meaningful part of their plan; they can lower `max_new_per_night`, shorten the query lists or schedule it less often.
 2. **Ask before creating the schedule.** If they agree, create a scheduled task with the `mcp__scheduled-tasks__create_scheduled_task` tool: name `daily-lead-scan`, the cron from `scan.cron` (their local time zone), working folder this project's root, and the prompt: `Read routines/daily-lead-scan.md in this project and follow it exactly. Nobody is watching this run.`
 3. Tell them the first run needs the right permissions: run the task once by hand from the scheduled-tasks screen while they watch, approve the prompts for the browser, PowerShell and artifact tools, and choose "always allow" for each so the 2 a.m. run is not blocked. A run that stops on a permission prompt does nothing until they open the app.
 4. After that run, check `routines/last-run.md` with them: queries run, postings seen per query, leads added, anything blocked.
