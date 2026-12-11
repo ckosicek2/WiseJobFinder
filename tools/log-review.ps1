@@ -28,6 +28,13 @@ $gapsPath = Join-Path $trackerDir 'gaps.csv'
 $summaryPath = Join-Path $trackerDir 'weaknesses.md'
 $inv = [System.Globalization.CultureInfo]::InvariantCulture
 
+# One writer at a time: parallel reviews each read the whole CSV, add a row and rewrite it, so without a lock the last writer
+# silently drops the rows the others just added. The mutex is named, so it works across separate PowerShell processes.
+$lockName = ('Local\jobsearch-tracker-' + (($Root.ToLower() -replace '[^a-z0-9]', '')))
+if ($lockName.Length -gt 200) { $lockName = $lockName.Substring(0, 200) }
+$trackerLock = New-Object System.Threading.Mutex($false, $lockName)
+try { $null = $trackerLock.WaitOne(180000) } catch [System.Threading.AbandonedMutexException] { }
+
 $validStatuses = @('Reviewed', 'Planned', 'Applied', 'Interviewing', 'Rejected', 'Offer', 'Passed', 'Withdrawn')
 $appHeaders = @('report_file', 'date', 'company', 'title', 'location', 'url', 'score', 'band', 'knockout_missing',
     'A_pct', 'B_pct', 'C_pct', 'D_pct', 'E_pct', 'F_pct', 'status', 'resume_last_edited', 'job_file', 'seq')
@@ -386,3 +393,5 @@ else {
 
 [System.IO.File]::WriteAllText($summaryPath, $sb.ToString(), (New-Object System.Text.UTF8Encoding($false)))
 Write-Host "Summary: $summaryPath"
+
+try { $trackerLock.ReleaseMutex() } catch { }

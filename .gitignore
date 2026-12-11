@@ -25,5 +25,6 @@
 !/cache/.keep
 /routines/last-run.md
 /routines/backlog.md
+/routines/inbox.md
 *.bak
 ~$*

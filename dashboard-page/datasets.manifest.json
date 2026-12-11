@@ -307,6 +307,17 @@
           "path": "data/users/me/jobhunt/storyprog"
         }
       }
+    },
+    {
+      "id": "prefs",
+      "data": {
+        "title": "My page settings",
+        "description": "Settings you chose on this page, such as how the Job leads table is sorted, so they stay the same after a refresh. Saved on this page, visible only to you.",
+        "source": {
+          "kind": "store",
+          "path": "data/users/me/jobhunt/prefs"
+        }
+      }
     }
   ]
 }
