@@ -77,4 +77,4 @@ Pull the latest version (`git pull`). Your own files are git-ignored, so an upda
 
 ## License
 
-No license file is included yet. Until the owner adds one, the default is "all rights reserved": ask before reusing or redistributing.
+MIT. See [LICENSE](LICENSE). You are free to use, change and share this kit. Your own resume, bank, reports and dashboard stay private on your machine (they are git-ignored).
