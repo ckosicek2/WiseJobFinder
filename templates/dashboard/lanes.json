@@ -1,0 +1,27 @@
+{
+  "note": "For each lane: how a hiring panel reads it, what decides the score, resume rules and the current recommendations. /setup-job-search rewrites this for your career. Lists inside a field are joined with ' | '.",
+  "lanes": [
+    {
+      "lane": "leadership",
+      "name": "Leadership roles",
+      "posture": "org-shaping",
+      "perspective": "A hiring panel reads this as a leadership hire. The questions are what you shape, how far it reaches and what it produced, with a baseline for every result. Tools matter only as proof of scale.",
+      "decides": "Years of related experience, counted strictly on each role's own lines | Scope and level of what you led | Results stated with a baseline | The posting's own terms used where they are true",
+      "resume_rules": "Lead with scope and outcome, tools second | Never strengthen an ownership verb beyond the facts | Never add a number the bank does not contain",
+      "recommendations": "Run your first review to see what costs the most points",
+      "avoid": "Do not add a skill, credential or metric you cannot back up.",
+      "updated": ""
+    },
+    {
+      "lane": "ic",
+      "name": "Hands-on and delivery roles (IC)",
+      "posture": "systems-building",
+      "perspective": "A hiring panel reads this as a hands-on hire. The questions are what you built, ran or delivered with your own hands, with named tools, mechanisms and numbers.",
+      "decides": "Years of related hands-on experience, counted strictly | Named tools, platforms and methods the posting requires | Results with a baseline | The posting's own terms used where they are true",
+      "resume_rules": "Keep named tools, mechanisms and numbers | Show what you personally did, not what the team did | Never add a number the bank does not contain",
+      "recommendations": "Run your first review to see what costs the most points",
+      "avoid": "Do not add a tool, certification or metric you cannot back up.",
+      "updated": ""
+    }
+  ]
+}

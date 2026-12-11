@@ -1,0 +1,312 @@
+{
+  "_about": "Documents the publish-dashboard skill writes into the artifact's database. File datasets point at an uploaded dashboard/export/<id>.json (the skill fills in source.url and updated). Store datasets point at rows the page saves for you under data/users/<your id>/jobhunt/<id>; in the dataset document the path uses the literal word me, as below.",
+  "dash": {
+    "meta": {
+      "title": "Job Search Command Center",
+      "lang": "en"
+    },
+    "params": {
+      "lane": "leadership",
+      "resume": ""
+    },
+    "look": {
+      "tweaks": {
+        "font": "Serif",
+        "palette": "Clay"
+      }
+    }
+  },
+  "datasets": [
+    {
+      "id": "categories",
+      "data": {
+        "title": "Category weights",
+        "description": "How many points each scoring category is worth, read from rubric.md.",
+        "schedule": "Maintained by Claude after each review.",
+        "staleAfterHours": 720,
+        "source": {
+          "kind": "file",
+          "format": "json",
+          "name": "categories.json",
+          "url": "<filled in by the skill after upload_asset>"
+        },
+        "updated": {
+          "at": "<UTC now>",
+          "by": "Claude"
+        }
+      }
+    },
+    {
+      "id": "coverage",
+      "data": {
+        "title": "Requirement coverage",
+        "description": "Each posting requirement, per job, and how many resume bullets in that job's plan evidence it.",
+        "schedule": "Maintained by Claude after each review.",
+        "staleAfterHours": 720,
+        "source": {
+          "kind": "file",
+          "format": "json",
+          "name": "coverage.json",
+          "url": "<filled in by the skill after upload_asset>"
+        },
+        "updated": {
+          "at": "<UTC now>",
+          "by": "Claude"
+        }
+      }
+    },
+    {
+      "id": "gaps",
+      "data": {
+        "title": "Gaps in each scoring run",
+        "description": "Every Partial or Missing requirement in each run, with points lost, fix type and how to close it.",
+        "schedule": "Maintained by Claude after each review.",
+        "staleAfterHours": 720,
+        "source": {
+          "kind": "file",
+          "format": "json",
+          "name": "gaps.json",
+          "url": "<filled in by the skill after upload_asset>"
+        },
+        "updated": {
+          "at": "<UTC now>",
+          "by": "Claude"
+        }
+      }
+    },
+    {
+      "id": "grades",
+      "data": {
+        "title": "Grade of each requirement per run",
+        "description": "Met, Partial or Missing for every requirement in each run that has a review file.",
+        "schedule": "Maintained by Claude after each review.",
+        "staleAfterHours": 720,
+        "source": {
+          "kind": "file",
+          "format": "json",
+          "name": "grades.json",
+          "url": "<filled in by the skill after upload_asset>"
+        },
+        "updated": {
+          "at": "<UTC now>",
+          "by": "Claude"
+        }
+      }
+    },
+    {
+      "id": "jobs",
+      "data": {
+        "title": "Jobs reviewed",
+        "description": "One row per job posting: status, lane, versions and scores.",
+        "schedule": "Maintained by Claude after each review.",
+        "staleAfterHours": 720,
+        "source": {
+          "kind": "file",
+          "format": "json",
+          "name": "jobs.json",
+          "url": "<filled in by the skill after upload_asset>"
+        },
+        "updated": {
+          "at": "<UTC now>",
+          "by": "Claude"
+        }
+      }
+    },
+    {
+      "id": "lanes",
+      "data": {
+        "title": "How each lane is read",
+        "description": "Per role type (leadership or IC): how a hiring panel reads it, what decides the score, how the resume is written, and the next steps. Nothing from one lane appears in the other.",
+        "schedule": "Maintained by Claude after each review.",
+        "staleAfterHours": 720,
+        "source": {
+          "kind": "file",
+          "format": "json",
+          "name": "lanes.json",
+          "url": "<filled in by the skill after upload_asset>"
+        },
+        "updated": {
+          "at": "<UTC now>",
+          "by": "Claude"
+        }
+      }
+    },
+    {
+      "id": "leads",
+      "data": {
+        "title": "Job leads",
+        "description": "Roles found by search in your target area or remote, per lane, with pay, location, link and status.",
+        "schedule": "Maintained by Claude after each review.",
+        "staleAfterHours": 720,
+        "source": {
+          "kind": "file",
+          "format": "json",
+          "name": "leads.json",
+          "url": "<filled in by the skill after upload_asset>"
+        },
+        "updated": {
+          "at": "<UTC now>",
+          "by": "Claude"
+        }
+      }
+    },
+    {
+      "id": "learnings",
+      "data": {
+        "title": "Learnings so far",
+        "description": "What the review rounds have taught, with where each lesson comes from.",
+        "schedule": "Maintained by Claude after each review.",
+        "staleAfterHours": 720,
+        "source": {
+          "kind": "file",
+          "format": "json",
+          "name": "learnings.json",
+          "url": "<filled in by the skill after upload_asset>"
+        },
+        "updated": {
+          "at": "<UTC now>",
+          "by": "Claude"
+        }
+      }
+    },
+    {
+      "id": "questions",
+      "data": {
+        "title": "Facts needed",
+        "description": "Questions only you can answer, each tied to the requirement it would unlock.",
+        "schedule": "Maintained by Claude after each review.",
+        "staleAfterHours": 720,
+        "source": {
+          "kind": "file",
+          "format": "json",
+          "name": "questions.json",
+          "url": "<filled in by the skill after upload_asset>"
+        },
+        "updated": {
+          "at": "<UTC now>",
+          "by": "Claude"
+        }
+      }
+    },
+    {
+      "id": "resumes",
+      "data": {
+        "title": "Resume versions",
+        "description": "Each resume version, its lane, which one is current, and how it scored.",
+        "schedule": "Maintained by Claude after each review.",
+        "staleAfterHours": 720,
+        "source": {
+          "kind": "file",
+          "format": "json",
+          "name": "resumes.json",
+          "url": "<filled in by the skill after upload_asset>"
+        },
+        "updated": {
+          "at": "<UTC now>",
+          "by": "Claude"
+        }
+      }
+    },
+    {
+      "id": "reviews",
+      "data": {
+        "title": "Scoring runs",
+        "description": "Every score so far, each tied to the resume version it judged and its lane (leadership or IC), including drafts never logged to the tracker.",
+        "schedule": "Maintained by Claude after each review.",
+        "staleAfterHours": 720,
+        "source": {
+          "kind": "file",
+          "format": "json",
+          "name": "reviews.json",
+          "url": "<filled in by the skill after upload_asset>"
+        },
+        "updated": {
+          "at": "<UTC now>",
+          "by": "Claude"
+        }
+      }
+    },
+    {
+      "id": "rules",
+      "data": {
+        "title": "Scoring rules in force",
+        "description": "The knockout cap, and per job the years thresholds and figures the score depends on.",
+        "schedule": "Maintained by Claude after each review.",
+        "staleAfterHours": 720,
+        "source": {
+          "kind": "file",
+          "format": "json",
+          "name": "rules.json",
+          "url": "<filled in by the skill after upload_asset>"
+        },
+        "updated": {
+          "at": "<UTC now>",
+          "by": "Claude"
+        }
+      }
+    },
+    {
+      "id": "stories",
+      "data": {
+        "title": "Interview stories",
+        "description": "Stories drawn from your resume facts, each tied to the requirements it answers and the questions to expect.",
+        "schedule": "Maintained by Claude after each review.",
+        "staleAfterHours": 720,
+        "source": {
+          "kind": "file",
+          "format": "json",
+          "name": "stories.json",
+          "url": "<filled in by the skill after upload_asset>"
+        },
+        "updated": {
+          "at": "<UTC now>",
+          "by": "Claude"
+        }
+      }
+    },
+    {
+      "id": "actions",
+      "data": {
+        "title": "My progress on gaps",
+        "description": "Your progress marks on each gap. Saved on this page, visible only to you.",
+        "source": {
+          "kind": "store",
+          "path": "data/users/me/jobhunt/actions"
+        }
+      }
+    },
+    {
+      "id": "answers",
+      "data": {
+        "title": "My answers",
+        "description": "Facts you typed on the Facts needed tab. Saved on this page, visible only to you.",
+        "source": {
+          "kind": "store",
+          "path": "data/users/me/jobhunt/answers"
+        }
+      }
+    },
+    {
+      "id": "notes",
+      "data": {
+        "title": "My job notes",
+        "description": "Next steps, dates and notes per job. Saved on this page, visible only to you.",
+        "source": {
+          "kind": "store",
+          "path": "data/users/me/jobhunt/notes"
+        }
+      }
+    },
+    {
+      "id": "storyprog",
+      "data": {
+        "title": "My story notes",
+        "description": "Your Situation, Task, Action and Result notes for each story. Saved on this page, visible only to you.",
+        "source": {
+          "kind": "store",
+          "path": "data/users/me/jobhunt/storyprog"
+        }
+      }
+    }
+  ]
+}

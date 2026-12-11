@@ -1,0 +1,4 @@
+{
+  "note": "Job leads for the Job leads tab. Hand-maintained: add rows when new leads are found, set status when one is reviewed (New, Reviewed, Planned, Applied, Passed, Closed) and fill score from the scoring run. lane is leadership or ic. Salary and location are as the posting states them; 'not shown' means the posting did not say. origin is Nightly scan (added by the scheduled run), You provided (you sent or pasted the posting) or blank (an earlier search). found_via names the query that surfaced a nightly lead. Never put contact details here.",
+  "leads": []
+}

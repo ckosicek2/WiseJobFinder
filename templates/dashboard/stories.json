@@ -1,0 +1,4 @@
+{
+  "note": "Interview stories drawn from your resume facts. Fields: id, lanes (leadership, ic or both comma-separated), theme, title, serves (requirement ids), bullets (bank ids), headline, numbers, questions, probes, prompts (the last three are lists joined with ' | '). Your own STAR notes are saved on the page, never here.",
+  "stories": []
+}

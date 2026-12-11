@@ -1,0 +1,4 @@
+{
+  "note": "Every scoring run, logged or draft, oldest first. Append one entry per run: order, short (8 characters or fewer), lane, resume_id, items (number of requirement items scored), kind (logged or draft), label, date, score, raw, band, e_score, f_score, scoring, A to F points, lens, upheld, disputes, resume_words, report_file (logged) or report (draft), note. A logged run also needs its tracker row, which tools/score-review.ps1 writes.",
+  "runs": []
+}

@@ -1,0 +1,29 @@
+{
+  "_about": "Everything personal to you that the scripts and the nightly routine need. /setup-job-search fills this in. Never put contact details here.",
+  "candidate_name": "",
+  "resume_file": "",
+  "lanes": {
+    "leadership": "Leadership roles",
+    "ic": "Hands-on and delivery roles (IC)"
+  },
+  "ic_baseline_plan": "",
+  "dashboard": {
+    "url": "",
+    "slug": "",
+    "user_id": ""
+  },
+  "scan": {
+    "schedule": "every day at 2 a.m.",
+    "cron": "0 2 * * *",
+    "location_rule": "",
+    "salary_floor": 0,
+    "salary_rule": "Drop a posting if the top of its stated pay range is at or below salary_floor. Keep postings that show no pay. Never guess a salary.",
+    "window_days": 3,
+    "max_new_per_night": 8,
+    "leadership_queries": [],
+    "ic_queries": [],
+    "extra_boards": [],
+    "company_boards": [],
+    "skip_rules": []
+  }
+}

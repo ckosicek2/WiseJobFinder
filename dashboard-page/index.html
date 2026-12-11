@@ -1,0 +1,145 @@
+<meta name='dash-one-writer'>
+<link rel='stylesheet' href='app.css'>
+<div class='jh'>
+<h1 class='jh-title' id='jh-title'>Job Search Command Center</h1>
+<div class='jh-lane' id='jh-lane' role='group' aria-label='Resume lane'>
+<span class='jh-lab'>Resume lane</span>
+<button class='jh-seg' data-lane='leadership' aria-pressed='true'>Leadership roles</button>
+<button class='jh-seg' data-lane='ic' aria-pressed='false'>Hands-on and delivery roles (IC)</button>
+<label class='jh-judge'>Scores judged on <select class='dash-select' id='jh-judge' data-draw='judgeSelect' data-source='resumes judged' aria-label='Resume version the scores are judged on'></select></label>
+</div>
+<p class='jh-help' id='jh-judge-note'>Every score on this page is judged on <b data-draw='judgeName' data-source='judged' data-field='resume_name' data-row='0'>&mdash;</b>. The progression chart keeps the history of every earlier version. Everything on this page is scoped to the lane you picked: its jobs, pipeline, categories, gaps, questions, stories, lessons and resume versions. Jobs and requirements from the other lane never mix in.</p>
+<p class='jh-take' id='jh-take' data-draw='takeaway'>&mdash;</p>
+<p class='jh-unscored' hidden>This resume version has not been scored yet, so score numbers show a dash. Send a LinkedIn link for a role it fits and Claude will review it; the Overview, Scores and Gaps tabs then fill in for this lane.</p>
+<p class='jh-unsaved' hidden>That was not saved. Reload the page and try again, or ask Claude.</p>
+<p class='jh-saved' hidden>Saved.</p>
+<nav class='jh-tabs' role='tablist' aria-label='Sections'>
+<button class='jh-tab' role='tab' data-tab='overview' aria-selected='true'>Overview</button>
+<button class='jh-tab' role='tab' data-tab='jobs' aria-selected='false'>Jobs</button>
+<button class='jh-tab' role='tab' data-tab='leads' aria-selected='false'>Job leads</button>
+<button class='jh-tab' role='tab' data-tab='scores' aria-selected='false'>Scores</button>
+<button class='jh-tab' role='tab' data-tab='gaps' aria-selected='false'>Gaps &amp; growth</button>
+<button class='jh-tab' role='tab' data-tab='facts' aria-selected='false'>Facts needed</button>
+<button class='jh-tab' role='tab' data-tab='stories' aria-selected='false'>Interview stories</button>
+<button class='jh-tab' role='tab' data-tab='learnings' aria-selected='false'>Learnings</button>
+<button class='jh-tab' role='tab' data-tab='resumes' aria-selected='false'>Resume library</button>
+</nav>
+
+<section class='jh-sec' id='overview' aria-label='Overview'>
+<div class='jh-panel' id='panel-newleads'><h2 class='jh-h2' id='h-newleads'>New job leads</h2><p class='jh-help' data-draw='newLeadsNote' data-source='newleadsmeta'></p><div class='jh-wrap'><table class='jh-table' id='tbl-newleads' data-source='newleads' data-row-key='id'><thead><tr><th data-field='score'>Score</th><th data-field='company'>Company</th><th data-field='title'>Job</th><th data-field='salary'>Salary</th><th data-field='location'>Location</th><th data-field='link'>Link</th><th data-field='note'>Notes</th></tr></thead><tbody data-draw='newLeadsBody'></tbody></table></div><button class='jh-seg' id='open-leads'>Open all job leads</button></div>
+<div class='jh-panel' id='panel-lane'><h2 class='jh-h2' id='h-lane'>How this lane is read, and what to do next</h2><div id='lane-view' data-draw='lanePanel' data-source='laneview'></div></div>
+<div class='jh-kpis' id='jh-kpis'>
+<div class='jh-card'><span class='jh-lab'>Jobs reviewed</span><b class='jh-big' data-draw='kpi' data-source='kpis' data-field='jobs_n' data-row='0' data-fmt='int'>&mdash;</b><span class='jh-sub'>planned <b data-draw='kpi' data-source='kpis' data-field='planned' data-row='0' data-fmt='int'>&mdash;</b> &middot; applied <b data-draw='kpi' data-source='kpis' data-field='applied' data-row='0' data-fmt='int'>&mdash;</b></span></div>
+<div class='jh-card'><span class='jh-lab'>Score on the judged resume</span><b class='jh-big' data-draw='kpi' data-source='kpis' data-field='judged_score' data-row='0' data-fmt='int'>&mdash;</b><span class='jh-sub'>first review <b data-draw='kpi' data-source='kpis' data-field='first_score' data-row='0' data-fmt='int'>&mdash;</b> &middot; <b data-draw='kpi' data-source='kpis' data-field='versions_n' data-row='0' data-fmt='int'>&mdash;</b> versions scored</span></div>
+<div class='jh-card'><span class='jh-lab'>Score ceiling now</span><b class='jh-big' data-draw='kpi' data-source='kpis' data-field='ceiling' data-row='0' data-fmt='int'>&mdash;</b><span class='jh-sub'><b data-draw='kpi' data-source='kpis' data-field='years_counted' data-row='0'>&mdash;</b> of <b data-draw='kpi' data-source='kpis' data-field='years_required' data-row='0' data-fmt='int'>&mdash;</b> years count</span></div>
+<div class='jh-card'><span class='jh-lab'>Open gaps</span><b class='jh-big' data-draw='kpi' data-source='kpis' data-field='open_gaps' data-row='0' data-fmt='int'>&mdash;</b><span class='jh-sub'><b data-draw='kpi' data-source='kpis' data-field='stuck' data-row='0' data-fmt='int'>&mdash;</b> stuck, no improvement</span></div>
+<div class='jh-card'><span class='jh-lab'>Facts answered</span><b class='jh-big' data-draw='kpi' data-source='kpis' data-field='answered' data-row='0' data-fmt='int'>&mdash;</b><span class='jh-sub'>of <b data-draw='kpi' data-source='kpis' data-field='questions_n' data-row='0' data-fmt='int'>&mdash;</b> questions</span></div>
+<div class='jh-card'><span class='jh-lab'>Stories ready</span><b class='jh-big' data-draw='kpi' data-source='kpis' data-field='stories_ready' data-row='0' data-fmt='int'>&mdash;</b><span class='jh-sub'>of <b data-draw='kpi' data-source='kpis' data-field='stories_n' data-row='0' data-fmt='int'>&mdash;</b> stories</span></div>
+<div class='jh-card'><span class='jh-lab'>Average across jobs in this lane</span><b class='jh-big' data-draw='kpi' data-source='kpis' data-field='all_avg' data-row='0' data-fmt='int'>&mdash;</b><span class='jh-sub'><b data-draw='kpi' data-source='kpis' data-field='all_n' data-row='0' data-fmt='int'>&mdash;</b> jobs in this lane, each on its current resume</span></div>
+</div>
+<div class='jh-grid2'>
+<div class='jh-panel'><h2 class='jh-h2' id='h-score'>Progression by resume version</h2><p class='jh-help'>Every scoring run for this lane in order, so you can see what each resume version did to the score. The ringed point is the version every other number on the page is judged on. Drafts were never logged to the tracker. With many runs the axis labels show every few runs; hover any dot for its name.</p><div class='jh-chart' id='chart-score' data-draw='scoreChart' data-source='laneruns judged rules'></div></div>
+<div class='jh-panel'><h2 class='jh-h2' id='h-cats'>Where the points are</h2><p class='jh-help'>Points earned (solid) and lost (grey) in each scoring category, averaged over the jobs you reviewed in the lane you are viewing (switch the lane above to see the other), each on the resume version judged for that lane. Every bar is out of that category&rsquo;s own points. Hover a bar to see what lost points; click it for every gap behind it.</p><div class='jh-bars' id='chart-cats' data-draw='categoryChart' data-source='catjudged gapdetail'></div></div>
+</div>
+<div class='jh-panel' id='panel-catgaps'><h2 class='jh-h2' id='h-catgaps'>Gaps behind the points</h2><p class='jh-help'>The requirements that lost points in the category picked above, and what each one needs. Every requirement comes from a posting, so a gap such as a years minimum belongs to that job, not to every job.</p><div id='cat-detail' data-draw='catDetail' data-source='gapdetail catjudged'></div></div>
+<div class='jh-panel' id='panel-jobmatrix'><h2 class='jh-h2' id='h-jobmatrix'>Job by job</h2><p class='jh-help'>Points earned in each category by every job you reviewed in the lane you are viewing, on the resume version judged above. Hover a number to see which gaps cost points there. Postings ask for different things, so the categories differ from job to job.</p><div class='jh-wrap'><table class='jh-table' id='tbl-jobmatrix' data-source='jobpick' data-row-key='id'><thead><tr><th data-field='job'>Job</th><th data-field='lane'>Lane</th><th data-field='status'>Status</th><th data-field='resume_name'>Resume version scored</th><th data-field='score'>Score</th><th data-field='A'>A</th><th data-field='B'>B</th><th data-field='C'>C</th><th data-field='D'>D</th><th data-field='E'>E</th><th data-field='F'>F</th></tr></thead><tbody data-draw='jobMatrixBody'></tbody></table></div></div>
+<div class='jh-grid2'>
+<div class='jh-panel'><h2 class='jh-h2' id='h-pipe'>Pipeline</h2><p class='jh-help'>Jobs in this lane by status. Status lives in your tracker; tell Claude when it changes.</p><div class='jh-bars' id='chart-pipe' data-draw='funnelChart' data-source='funnel'></div></div>
+<div class='jh-panel'><h2 class='jh-h2' id='h-levers'>Biggest levers</h2><p class='jh-help'>Facts only you can supply, ranked by the points they could unlock. Answer them on the Facts needed tab.</p><ol class='jh-list' id='list-levers' data-draw='levers' data-source='levers'></ol></div>
+</div>
+<div class='jh-panel'><h2 class='jh-h2' id='h-stuck'>Stuck gaps</h2><p class='jh-help'>Gaps that appeared in two or more versions of the resume with no improvement. These need new evidence, not new wording.</p><ul class='jh-list' id='list-stuck' data-draw='stuckList' data-source='gapsjudged'></ul></div>
+</section>
+
+<section class='jh-sec' id='jobs' aria-label='Jobs' hidden>
+<h2 class='jh-h2' id='h-jobs'>Jobs reviewed vs applied</h2>
+<p class='jh-help'>Every job you reviewed in the lane you are viewing. Status is kept in your tracker. To change it, tell Claude, for example: Mark Acme as Applied. Score on judged resume is blank when that version was never scored against the job. Notes and next steps below save automatically a moment after you stop typing.</p>
+<p class='jh-empty' data-draw='jobsEmpty' data-source='jobscores'></p>
+<div class='jh-wrap'><table class='jh-table' id='tbl-jobs' data-source='jobscores' data-row-key='id'><thead><tr><th data-field='company'>Company</th><th data-field='title'>Role</th><th data-field='lane'>Lane</th><th data-field='status'>Status</th><th data-field='posture'>Resume posture</th><th data-field='versions'>Reviews</th><th data-field='drafts'>Drafts</th><th data-field='first_score'>First score</th><th data-field='judged_score'>Score on resume used</th><th data-field='last_date'>Last review</th></tr></thead><tbody data-draw='jobsBody'></tbody></table></div>
+<h3 class='jh-h3' id='h-notes'>Notes and next steps</h3>
+<div class='jh-cards' id='cards-jobs' data-draw='jobCards' data-source='lanejobs notes'></div>
+</section>
+
+<section class='jh-sec' id='leads' aria-label='Job leads' hidden>
+<h2 class='jh-h2' id='h-leads'>Job leads</h2>
+<p class='jh-help'>Roles found by search for the lane you are viewing, in your target area or remote (set in your scan settings). Pay and location are as each posting states them; &lsquo;not shown&rsquo; means the posting did not say. A lead has no score until it is reviewed. To score one, tell Claude, for example: Score Acme. Check that a posting is still open before you apply. The Added column shows the day each lead went on this board (newest first), and the Application status filter starts on the leads you still need to review or apply for; switch it to see the ones you already applied for. Status follows your tracker, so a job you applied for moves out of the default view on its own.</p>
+<div class='jh-filters'><label>View <select class='dash-select' id='f-leadview' aria-label='Lead view'><option value=''>Active leads</option><option value='notq'>Not qualified, score below 40</option></select></label>
+<label>Application status <select class='dash-select' id='f-leadstatus' aria-label='Lead application status'><option value='todo'>To review or apply</option><option value='applied'>Applied or further along</option><option value='passed'>Passed or closed</option><option value=''>All statuses</option></select></label>
+<label>Source <select class='dash-select' id='f-leadorigin' aria-label='Where the lead came from'><option value=''>All sources</option><option value='nightly'>Nightly scan</option><option value='you'>You sent or pasted it</option><option value='search'>Earlier search</option></select></label></div>
+<p class='jh-help'>On the schedule you set, Claude looks for newly posted roles that fit your history, adds them here as New and scores each one. A lead that scores below 40 moves to the Not qualified view so this list stays on roles worth pursuing. Its gaps and suggestions still count in Gaps and growth, and you can open the Not qualified view any time.</p>
+<details class='jh-defs' id='scan-how'><summary>How the nightly scan finds roles, where it looks and how it decides what fits</summary>
+<p><b>When.</b> [[SCAN_SCHEDULE]] Every lead it adds is marked Nightly scan in the From column, with the search that surfaced it underneath. Use the Source filter to see only those. Leads you sent or pasted yourself are marked You sent or pasted it; older ones are marked Earlier search.</p>
+<p><b>Where it looks.</b> [[SCAN_BOARDS]] It reads pages the way you would in a browser; it never signs in and never applies.</p>
+<p><b>What counts as new.</b> Postings from the last [[SCAN_WINDOW_DAYS]] days (7 days if the last run was more than 2 days ago), [[SCAN_LOCATION]] Roles it has already seen, on this board, in your tracker or in your saved postings, are skipped.</p>
+<p><b>How it picks candidates: by job title words.</b> Each night it runs searches built from title phrases. Leadership roles: [[SCAN_QUERIES_LEADERSHIP]]. Hands-on roles: [[SCAN_QUERIES_IC]]. A role with an unusual title that none of these phrases reach can be missed, even if its description fits you.</p>
+<p><b>How it decides a candidate fits: by the description.</b> A title match only gets a role looked at. For each candidate the scan opens the full posting and compares what the job actually asks for with your resume and your two positioning profiles. [[SCAN_RULES]]</p>
+<p><b>What happens next.</b> At most [[SCAN_MAX_NEW]] new leads are added a night, best fit first; the rest wait in a backlog for up to 14 days. Each lead is broken into its requirements and scored from 0 to 100 on the resume that fits its lane, using the single-analyst review rather than the full three-lens panel, so a nightly score can move by a few points when you ask for a full panel review. A lead below 40 goes to the Not qualified view, and its gaps still count in Gaps and growth. The scan logs each night&rsquo;s searches and counts to a run log file in your project folder, not on this page.</p></details>
+<p class='jh-empty' data-draw='leadsEmpty' data-source='laneleads'></p>
+<div class='jh-wrap'><table class='jh-table' id='tbl-leads' data-source='laneleads' data-row-key='id'><thead><tr><th data-field='found_label'>Added to the board</th><th data-field='company'>Company</th><th data-field='title'>Job</th><th data-field='origin'>From</th><th data-field='salary'>Salary</th><th data-field='location'>Location</th><th data-field='link'>Link</th><th data-field='status'>Status</th><th data-field='score'>Score</th><th data-field='note'>Notes</th></tr></thead><tbody data-draw='leadsBody'></tbody></table></div>
+</section>
+
+<section class='jh-sec' id='scores' aria-label='Scores' hidden>
+<h2 class='jh-h2' id='h-scores'>Scores and what the panel said</h2>
+<div class='jh-grid2'>
+<div class='jh-panel'><h3 class='jh-h3' id='h-panel'>How far apart the lenses were</h3><p class='jh-help'>Each row is a panel run. Dots are the optimist, skeptic and ambitious lens scoring on their own; the diamond is the final score. A wide spread means the grades are soft.</p><div class='jh-chart' id='chart-panel' data-draw='panelChart' data-source='laneruns'></div></div>
+<div class='jh-panel'><h3 class='jh-h3' id='h-read'>How to read this</h3><ul class='jh-list'><li>The final score comes from the chair&rsquo;s grades, not an average of the lenses.</li><li>Scores are always judged on one resume version. Pick another at the top to see how an earlier version stood.</li><li>When every grade stays the same between versions, only wording quality moved the score.</li><li>The skeptic is upheld most often, so a high optimist score is a ceiling, not a forecast.</li></ul></div>
+</div>
+<div class='jh-wrap'><table class='jh-table' id='tbl-runs' data-source='laneruns' data-row-key='id'><thead><tr><th data-field='label'>Run</th><th data-field='resume_name'>Resume version</th><th data-field='date'>Date</th><th data-field='kind'>Kind</th><th data-field='score'>Score</th><th data-field='raw'>Raw</th><th data-field='e_score'>Evidence</th><th data-field='f_score'>Terms</th><th data-field='lens_min'>Lens low</th><th data-field='lens_max'>Lens high</th><th data-field='up_skeptic'>Skeptic upheld</th><th data-field='disputes'>Disputes</th><th data-field='judged_label'>Judged now</th><th data-field='note'>Note</th></tr></thead><tbody data-draw='runsBody'></tbody></table></div>
+</section>
+
+<section class='jh-sec' id='gaps' aria-label='Gaps and growth' hidden>
+<h2 class='jh-h2' id='h-gaps'>Gaps and growth</h2>
+<p class='jh-help'>Gaps on the judged resume version. Seen in versions counts how many versions of the resume, up to this one, had the same gap: a gap that survives several rewrites needs new evidence, not new wording. REWORD gaps need new wording only. ADD-IF-TRUE gaps need a true fact from you. EARN gaps need real work, which you can do in your current job. Mark your progress; it is saved on this page.</p>
+<div class='jh-filters'>
+<label>Fix type <select class='dash-select' id='f-fix' aria-label='Fix type'><option value=''>All</option><option value='REWORD'>REWORD</option><option value='ADD-IF-TRUE'>ADD-IF-TRUE</option><option value='EARN'>EARN</option></select></label>
+<label>Show <select class='dash-select' id='f-state' aria-label='Gap state'><option value='open'>Open gaps</option><option value='closed'>Closed since earlier versions</option><option value=''>All</option></select></label>
+<label><input type='checkbox' id='f-stuck'> Stuck only</label>
+</div>
+<p class='jh-empty' data-draw='gapsEmpty' data-source='gapsjudged'></p>
+<div class='jh-wrap'><table class='jh-table' id='tbl-gaps' data-source='gapsjudged' data-row-key='tag'><thead><tr><th data-field='tag'>Gap</th><th data-field='state'>State</th><th data-field='points_lost'>Points lost</th><th data-field='seen'>Seen in versions</th><th data-field='trend'>Trend</th><th data-field='fix_type'>Fix</th><th data-field='category'>Cat.</th><th data-field='how_to_close'>How to close it</th><th>My progress</th></tr></thead><tbody data-draw='gapsBody'></tbody></table></div>
+<h3 class='jh-h3' id='h-cov'>Requirement coverage</h3>
+<p class='jh-help'>Each requirement in the posting, the grade the judged resume version earned, and how many bullets in the latest tailored plan are tagged as evidence for it. A requirement with no tagged bullet needs a true fact added to your bullet bank. Versions scored before the panel existed have no per-requirement grades.</p>
+<div class='jh-filters'><label>Show <select class='dash-select' id='f-cov' aria-label='Coverage filter'><option value='all'>All requirements</option><option value='gap'>Not Met</option><option value='none'>No bullet tagged</option></select></label></div>
+<div class='jh-wrap'><table class='jh-table' id='tbl-cov' data-source='coverjudged' data-row-key='id'><thead><tr><th data-field='id'>ID</th><th data-field='text'>Requirement</th><th data-field='category'>Cat.</th><th data-field='importance'>Weight</th><th data-field='grade'>Grade</th><th data-field='evidence'>Evidence</th><th data-field='kept_bullets'>Bullets kept in plan</th><th data-field='cut_bullets'>Cut in plan</th></tr></thead><tbody data-draw='coverageBody'></tbody></table></div>
+</section>
+
+<section class='jh-sec' id='facts' aria-label='Facts needed' hidden>
+<h2 class='jh-h2' id='h-facts'>Facts needed</h2>
+<p class='jh-help'>Only you can answer these. Type only what is true. Claude reads your answers and adds them to your bullet bank as new bullets. Answers save automatically a moment after you stop typing, and are visible only to you.</p>
+<p class='jh-empty' data-draw='qEmpty' data-source='questions'></p>
+<div class='jh-cards' id='cards-q' data-draw='questions' data-source='questions answers'></div>
+</section>
+
+<section class='jh-sec' id='stories' aria-label='Interview stories' hidden>
+<h2 class='jh-h2' id='h-stories'>Interview stories</h2>
+<p class='jh-help'>Each story starts from facts already on your resume, then lists the questions to expect and the probes an interviewer will use to test it. Fill in the situation, your own actions and the baseline behind each result in your own words; only you know them. Notes save automatically a moment after you stop typing, and are visible only to you. Mark a story Ready to tell when you can say it in two minutes.</p>
+<div class='jh-filters'>
+<label>Theme <select class='dash-select' id='f-stheme' aria-label='Story theme' data-draw='storyTheme' data-source='storyview'></select></label>
+<label>Requirement <select class='dash-select' id='f-sreq' aria-label='Requirement the story answers' data-draw='storyReq' data-source='storyview'></select></label>
+<label>Status <select class='dash-select' id='f-sstatus' aria-label='Story status'><option value=''>All</option><option value='todo'>Not started</option><option value='drafting'>Drafting</option><option value='ready'>Ready to tell</option></select></label>
+</div>
+<p class='jh-empty' data-draw='storyEmpty' data-source='storyview'></p>
+<div class='jh-cards-wide' id='cards-stories' data-draw='storyCards' data-source='storyview'></div>
+</section>
+
+<section class='jh-sec' id='learnings' aria-label='Learnings' hidden>
+<h2 class='jh-h2' id='h-learn'>Learnings so far</h2>
+<div class='jh-filters'><label>Theme <select class='dash-select' id='f-theme' aria-label='Theme' data-draw='themeSelect' data-source='learnings judged'></select></label></div>
+<div class='jh-cards' id='cards-learn' data-draw='learningCards' data-source='learnings judged'></div>
+</section>
+
+<section class='jh-sec' id='resumes' aria-label='Resume library' hidden>
+<h2 class='jh-h2' id='h-res'>Resume library</h2>
+<p class='jh-help'>Every version in the lane you are viewing, what it is for, and how it scored. All of them are built from one bullet bank of your true facts. Judged now marks the version the scores on every tab are based on; Current is the version Claude treats as the latest in its lane.</p>
+<div class='jh-wrap'><table class='jh-table' id='tbl-res' data-source='resview' data-row-key='id'><thead><tr><th data-field='name'>Version</th><th data-field='lane_label'>Lane</th><th data-field='kind'>Kind</th><th data-field='posture'>Posture</th><th data-field='bullets'>Bullets</th><th data-field='words'>Words</th><th data-field='builder_pct'>Hands-on share %</th><th data-field='score'>Score</th><th data-field='state_label'>State</th><th data-field='note'>Note</th></tr></thead><tbody data-draw='resumesBody'></tbody></table></div>
+<div class='jh-grid2'>
+
+
+</div>
+</section>
+
+<details class='jh-defs'><summary id='h-defs'>How the score works</summary><p>Six categories are scored: must-have credentials and requirements, core skills and tools, experience relevance, preferred qualifications, evidence strength, and terminology alignment. Each requirement is graded Met, Partial or Missing with a cited resume line, and a script adds the grades up. Years are counted strictly: only roles whose own lines show the posting&rsquo;s disciplines count. A missing mandatory requirement caps the total at the ceiling shown above.</p></details>
+</div>
+<script src='calc.js'></script>
+<script src='draw1.js'></script>
+<script src='draw2.js'></script>
+<script src='draw3.js'></script>

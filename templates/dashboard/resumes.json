@@ -1,0 +1,4 @@
+{
+  "note": "Every resume version, in order. lane is leadership or ic; run links a version to the scoring run that judged it (r<order of the run>); current marks the version scores are judged on by default (the dashboard lets you override it) and there is exactly one current per lane once you have two or more; adopted means it is your actual resume file.",
+  "resumes": []
+}

@@ -1,0 +1,83 @@
+---
+name: review-resume
+description: Score the resume in this repo against a job posting. Takes a LinkedIn job URL (or a saved jobs/ file, or pasted job text), saves the posting to jobs/, then runs a three-lens panel (optimist, skeptic, ambitious) and a chair that rules on their disagreements, reports a 0-100 match score with credential validation, and updates the Job Search Command Center dashboard. Add "solo" for the cheaper single-reviewer path.
+argument-hint: <LinkedIn job URL | jobs/file.md> [solo]
+---
+
+Review the candidate's resume against the job posting in `$ARGUMENTS`. If the arguments include the word `solo`, use the solo path in step 4; otherwise run the panel.
+
+## 1. Get the job description into `jobs/`
+
+- **A file path**: use it as is.
+- **Pasted text**: save it to `jobs/<company>-<title>-<YYYY-MM-DD>.md`.
+- **A URL (usually LinkedIn)**: open it in the built-in browser (the `mcp__Claude_Browser__*` tools; follow the `built-in-browser` skill if it is available), read the page text, and pull out the job title, company, location, and the full description including any responsibilities, qualifications and preferred sections. LinkedIn collapses long descriptions behind a "Show more" button, so confirm the text includes a qualifications section and expand it if it does not. Save it to `jobs/<company>-<title>-<YYYY-MM-DD>.md` with the source URL on the first line.
+  - If LinkedIn shows a sign-in wall or blocks the page, ask the user to sign in on the browser pane themselves, or to paste the job text. Never enter credentials and never try to get around the block.
+  - If the saved text still looks truncated, say so to the user and still run the review. The reviewer will flag lower confidence.
+
+## 2. Prepare the shared inputs
+
+- **Requirements file.** If `jobs/<job-file-name-without-.md>.requirements.json` does not exist, create it from the posting using the item rules in `rubric.md` and the shape in `reference/review-json.md` (including the `years` block when the posting states a minimum). If it exists, reuse it unchanged: re-reviews must be scored on identical items.
+- **Resume text.** Run `powershell -NoProfile -File tools/prepare-resume.ps1` (instant when the cache is current).
+- **Slug.** `<company-and-role-slug>_<YYYY-MM-DD>`, with `-v2`, `-v3` and so on appended when `tracker/applications.csv` or `reports/` already has a review of this job. Note the previous review's score for the chair.
+
+## 2b. Classify the lane first (always, before any resume is scored)
+
+A posting is judged on the resume that fits its lane, so decide the lane before the lenses run. Launch the `resume-lane-classifier` agent (`model: sonnet`, `effort: medium`; if the agent type is not loaded yet, use a general-purpose agent told to read and follow `.claude/agents/resume-lane-classifier.md`). Its prompt is the job file, the requirements file and the output path `jobs/<job-file-name-without-.md>.lane.json`. It returns `lane` (`leadership` or `ic`), `posture`, `confidence` and `why`. If `confidence` is `low`, say so in the report and tell the user which way it leaned; do not ask unless the user is waiting.
+
+- **`leadership`** (posture `org-shaping`): follow steps 3 to 6 as written. The panel grades `cache/resume.md` (the resume of record); the executive rewrite is built and scored as a draft.
+- **`ic`** (posture `systems-building`): the resume of record understates hands-on work, so grade an IC resume instead. Run `resume-tailor` first and alone, with the prompt line "IC-lane posting: use the systems-building posture, a hands-on resume, start from the plan named in `config/kit.config.json` (`ic_baseline_plan`) if that file exists, otherwise from the bank", then build it with `tools/build-resume.ps1` (step 6, the tailor's plan, no executive editor) and prepare a cache copy: `tools/prepare-resume.ps1 -Path "<built docx>"`, copy `cache/resume.md` to `cache/resume-ic-<slug>.md`, restore with `tools/prepare-resume.ps1 -Force`. Then launch the three lenses and the chair on that copy (tell each to read `cache/resume-ic-<slug>.md` wherever its instructions say `cache/resume.md`); the chair's `resume_file` is the built IC docx and `plan_file` is the tailor's plan. The score is the IC lane's score for the job and the run is recorded with `lane: ic`.
+- A user instruction about a job's lane ("this one is an IC role") always overrides the classifier. Record it in `jobs/<job>.lane.json` by setting `lane`, `posture` and `"source": "user"`.
+- Lane never mixes on the dashboard: an IC job is judged on IC resumes only, a leadership job on leadership resumes only.
+
+## 3. Panel path (default)
+
+1. **Launch the three lenses and the tailor in one message, in parallel**, each with `model: sonnet` and `effort: medium` (sub-agents never exceed that). The agent types are `resume-lens-optimist`, `resume-lens-skeptic` and `resume-lens-ambitious`. Each prompt is just: the slug, the requirements file path, "resume: `cache/resume.md` (already prepared)", and the output path `reports/panel/<slug>.<lens>.json`. The agent files hold the rest. (Claude Code loads agent files at session start: if an agent file was edited in this session, add "Re-read .claude/agents/<name>.md first; it is newer than your loaded instructions" to that agent's prompt until the session reloads.) Each replies with one `done` line. The fourth agent is `resume-tailor` (also `model: sonnet`, `effort: medium`); its prompt is the job file path, the requirements file path and the output path `jobs/<job-file-name-without-.md>.resume-plan.json`. It plans which true bullets lead, stay, move down or get cut for this posting; it needs nothing from the lenses.
+2. **When all three are done, merge:** `powershell -NoProfile -File tools/merge-lenses.ps1 -Slug <slug> -Requirements <requirements file>`. It prints the counts of agreed and disputed items and each lens's standalone score. If it prints PROBLEMS, send the named lens a short follow-up to fix its file (or re-run that lens) and merge again. Do not read the lens files yourself.
+3. **Launch the chair:** agent type `resume-adjudicator`, `model: sonnet`, `effort: xhigh` (use `model: opus` only if the user asks). The prompt gives the slug, the merge file path, the requirements file path, the job file path, the resume file name, the company, title, location and posting URL, the previous review's score (or "none"), the report path `reports/<slug>.md`, and the resume plan path (it sets `plan_file` so the report shows the "Resume edit plan"). It rules on the disputed items, writes the final review JSON, runs `tools/score-review.ps1` (which computes the score, renders the report and logs the tracker), and returns a compact summary.
+
+## 4. Solo path (`solo`)
+
+Delegate to the `resume-reviewer` agent with `model: sonnet` and `effort: medium`. Give it the resume path (the `.docx` named in `config/kit.config.json` under `resume_file`, in the project root, unless the user names another), the job file path, and the plan path. Launch `resume-tailor` in parallel (same settings, same prompt as in the panel path) so the plan exists when the reviewer runs the score script.
+
+## 5. Relay the result
+
+The agent's report is not shown to the user automatically. Tell them:
+- the score and band, and for the panel the range the lenses gave and how often each lens was upheld,
+- which required credentials qualify and which do not,
+- the top fixes, tagged REWORD, ADD-IF-TRUE or EARN,
+- the resume edit plan in a few lines: the posture chosen and why, what leads, what is cut and why, and any requirement no kept bullet serves (those need a true fact from the user),
+- a clickable link to the tailored resume built in step 6,
+- a clickable link to the saved report: a markdown link with a repo-relative path, for example `[Acme report](reports/acme-senior-rte_2026-01-15.md)`. Always include it, every time. Also link `tracker/weaknesses.md`.
+
+Keep the questions for the candidate (ADD-IF-TRUE items) visible. Do not edit the resume unless the user asks.
+
+## 6. Build the tailored resume
+
+Run `powershell -NoProfile -File tools/build-resume.ps1 -Plan jobs/<job-file-name-without-.md>.resume-plan.json -Out "tailored/<slug>/<Your Name> - Resume - <Company> - <Job Title>.docx" -Changes tailored/<slug>/build-notes.md`. If it prints PROBLEMS (an unknown bullet, a missing bullet, a number the bank does not contain), have the tailor fix the plan and rebuild. Every resume file carries the company and job title in its name, with no commas, parentheses or ampersands in the name (write "and" for "&"). Save the built file under its findable name with `powershell -NoProfile -File tools/save-resume.ps1 -Source "<built docx>" -Company "<Company>" -Title "<Job Title>" -Lane <leadership|ic> -Score <score> [-Version vN] [-Status <status>] [-Note "..."]`: it copies the file to `tailored/best/<Your Name> - Resume - <Company> - <Job Title>.docx` (your name comes from `config/kit.config.json`) and rebuilds `tailored/best/README.md` (roles the user is pursuing first). Give the user clickable links to that saved file (percent-encode spaces as `%20`) and to the build notes. When a job's status changes, re-run the script for its resume with `-Status`, so the README stays current. The tailored resume is a draft until the user adopts it. To measure its effect, score it as a draft: point `cache/resume.md` at it with `tools/prepare-resume.ps1 -Path`, run the review with `-NoLog`, then restore the cache. To score several drafts at once, prepare each, copy `cache/resume.md` to `cache/resume-<tag>.md`, give every lens and chair its own slug, tell them to read that copy wherever their instructions say `cache/resume.md`, give the chair explicit output paths in `tailored/<slug>/` (`scored-<tag>.review.json`, `scored-<tag>.md`) and `-NoLog`, then restore the cache with `tools/prepare-resume.ps1 -Force`. Every scored draft is a run for the dashboard (step 8), with its resume version added to `dashboard/resumes.json`.
+
+**Leadership-lane postings** (the tailor's posture is `org-shaping`) get the executive rewrite rules: launch `resume-executive-editor` in step 3 alongside the lenses (prompt: the job file, the requirements file, the output path `jobs/<job>.pillars.json`, and "start from the newest `jobs/*.resume-plan.exec.json` as the baseline wording (if none exists yet, start from the bank's own bullet wording), swap emphasis, weave the posting's concepts into the pillars, claim nothing the bank does not support, and do not exceed its word count"), write a short opener to `drafts/<job>-opener.txt` (only facts and numbers in the pillars), then run `powershell -NoProfile -File tools/make-exec-plan.ps1 -Job jobs/<job-file-name-without-.md> -SummaryFile drafts/<job>-opener.txt` and build from the resulting `<job>.resume-plan.exec.json` instead of the tailor's plan. Score that build as a draft with the chair-only technique and give the exec plan as `plan_file`. IC-lane postings keep the tailor's plan.
+
+New true facts the user supplies go into `resume-bank/bank.json` as bullets with `"source": "user"`, then the plan is regenerated.
+
+## 7. Check the tracker
+
+The score script logs every run to `tracker/` (score history plus a row per gap). After relaying the report, read `tracker/weaknesses.md` and call out any gap that now appears in two or more reviews, especially ones marked NOT IMPROVING. The file reports the executive and IC lanes in separate sections: read only the section for this job's lane, because a gap in one lane never counts against the other. New reviews start with status Reviewed. When the user says they plan to apply (Planned), applied, interviewed, were rejected and so on, run `powershell -NoProfile -File tools/log-review.ps1 -SetStatus "<company>" -Status <Planned|Applied|Interviewing|Rejected|Offer|Passed|Withdrawn>`.
+
+## 8. Update the dashboard (always, before the final message)
+
+The Job Search Command Center (its `url`, `slug` and `user_id` are in `config/kit.config.json` under `dashboard`; if they are empty, the dashboard has not been published yet: run the `/publish-dashboard` skill once, then continue) must be current when this skill finishes, after a logged review and after a scored draft alike. Only the main session can write it (the agents have no artifact access), so do this yourself; the user should never have to ask. If the artifact tools are not loaded, load them with ToolSearch first (`mcp__claude-artifacts__upload_asset`, `db_list`, `db_get`, `db_write`, `db_whoami`).
+
+1. **Read the user's saved rows first** (`db_list` on `data/users/<id>/jobhunt/answers`; `db_whoami` gives the id). Fold any new true facts into `resume-bank/bank.json` as `"source": "user"` bullets before scoring anything else. Story notes (`storyprog`) are the user's own words: read them, never copy them into the bank unless told to.
+2. **Update the hand-maintained files in `dashboard/`:**
+   - `runs.json`: append one entry per scoring run, logged or draft, in the shape of the existing ones: `order`, `short` (8 characters or fewer; it labels the chart), `lane` (`leadership` or `ic`), `resume_id`, `items` (requirement items scored; gap trends compare only runs with the same count), `kind` (`logged` or `draft`), `label`, `date`, `score`, `raw`, `band`, `e_score`, `f_score`, `scoring`, the A-F points, `lens`, `upheld` and `disputes` for panel runs, `resume_words`, `report_file` (logged) or `report` (draft), `note`. A logged run also needs its tracker row, which the score script writes.
+   - `resumes.json`: add a version whenever a resume is built or adopted, with `run` pointing at its scoring run. Keep exactly one `current: true` per lane: the dashboard judges every headline score on the current version (the user can pick another on the page), and the progression chart keeps the rest as history. A job's lane is `ic` when its plan posture is `systems-building`, otherwise `leadership`.
+   - `questions.json`, `stories.json`, `learnings.json`: update when the review raised new questions, changed which facts unlock points, or taught something. Add `lane` / `lanes` to every new entry (a learning's `lane` is `leadership`, `ic` or `both`). The lanes never mix on the dashboard: an IC resume never loses points for an executive posting's requirements, and the reverse.
+   - `lanes.json`: the perspective, what decides the score, resume rules and current recommendations for each lane. Refresh the `recommendations` of the lane you just reviewed whenever the review changes what to do next. It is uploaded like the other files (dataset `lanes`).
+3. **Run `powershell -NoProfile -File tools/dashboard-sync.ps1`.** It re-exports and prints each data file as NEW, CHANGED or same, then the files to upload. Fix any WARNING line first (a story cites a number that is not in its bullets).
+4. **Upload** the listed files with `upload_asset` (at most 10 per call; the name is the file name, for example `reviews.json`). Keep each returned `/_blob/<id>` url.
+5. **Point each dataset at its new file.** `db_list` on the `datasets` collection to read each document's `version`, then one `db_write` with a `merge` op per uploaded file on `datasets/<name>`: `{"source": {"url": "/_blob/<id>"}, "updated": {"at": "<current UTC, from date -u>", "by": "Claude"}}` with that document's `ifVersion`. A file with no dataset document yet needs a `set` (title, description, schedule, `source` `{kind: file, format: json, name, url}`, `staleAfterHours` 720, `updated`). Keep each call under 64 KB.
+6. **Record what was published:** `powershell -NoProfile -File tools/dashboard-sync.ps1 -Record "reviews=/_blob/<id>,gaps=/_blob/<id>"` (one quoted, comma-separated string). A follow-up run of the script with nothing to upload prints `DASHBOARD CURRENT`.
+7. **Check the page.** Wait a few seconds, then `db_get` `data/users/<id>/check`. If it says `failed`, read `runs` and `page` beside it and fix the page documents (`files/index.html`, `calc.js`, `draw1.js`, `draw2.js`, `draw3.js`, `app.css`; read a file before changing it, because the user may have edited it by hand). Never hand over a failed page. A `checking` status that does not clear means nobody has the page open: say so.
+8. **Tell the user** in one line that the dashboard is updated, with the link above, and what moved (the score on the current resume, and the version it was judged on). If the page's "Scores judged on" picker is set to an older version in their browser, the headline will not show the new current version until they change it; mention that when it applies.
+
+If a review needs a number or column the page does not have, extend `tools/export-dashboard-data.ps1` and the page calcs together, then run steps 3-7.

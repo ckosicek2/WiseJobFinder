@@ -1,0 +1,80 @@
+# Job Search Command Center
+
+A job-search system that runs inside Claude Code. You give it job postings; it scores your resume against each one (0 to 100) the way a skeptical hiring panel would, tells you exactly which gaps cost points and which of them you can close with a true fact, builds a tailored resume for each role from your own bullet bank, tracks your weak spots across every review, and keeps a private dashboard of it all. Overnight it also goes looking for new roles that fit you and scores those too, so you wake up to a short, ranked list.
+
+This repository holds only the machinery. It contains nothing about any person: the first thing it does is interview you and build your own files.
+
+> **Status:** a working starter kit built for one person's search and generalized for others. It has been smoke-tested on Windows (bank bootstrap, baseline rebuild, scoring arithmetic, resume saving, dashboard export, and a first dashboard publish). The nightly schedule and a first review on a stranger's resume have not been run end to end by anyone but the original author. Expect to report a rough edge or two.
+
+## What you need
+
+- **Claude Code desktop app** (the "Code" tab), signed in to a plan with enough usage. A full three-grader review of one posting is roughly six agent runs; the nightly scan is about twenty search pages plus up to eight single-grader reviews. Start with `solo` reviews and a small `max_new_per_night`.
+- **PowerShell.** Windows works out of the box (the scripts were written for Windows PowerShell 5.1). On a Mac or Linux, install PowerShell 7 and make the command `powershell` exist (`sudo ln -s "$(which pwsh)" /usr/local/bin/powershell`); that path is untested.
+- **Your resume as a `.docx`** with real bullet formatting, and a file name that contains the word "resume".
+- For the **dashboard**: a claude.ai account where artifacts are available. For the **nightly scan**: the scheduled-tasks feature and the built-in browser. Without those, everything else still works.
+- No other software licenses are needed. Microsoft Word is optional (the scripts read and write the `.docx` directly).
+
+## Start here (about 20 minutes, most of it answering questions)
+
+1. Get the repo: `git clone <this repository's URL>` (or download and unzip it).
+2. Copy your resume `.docx` into the folder, next to this README.
+3. In the Claude desktop app, open the **Code** tab, choose **Select folder**, and pick this folder.
+4. Type: `/setup-job-search`
+
+Claude creates your working files from the blank templates, interviews you (who you are targeting, where, your pay floor, how strictly to count years), turns your resume into a **bullet bank** (every bullet tagged so tailoring can choose and order them), writes your positioning profiles and nightly search phrases, runs a trial review on a posting you like, creates your private dashboard and, only if you say yes, schedules the nightly scan. It asks before it creates anything persistent.
+
+## What you use every day
+
+| You type | What happens |
+|---|---|
+| `/review-resume <LinkedIn link>` | Full review: posting saved, requirements frozen, three graders and a chair, report, tailored resume, tracker, dashboard. Add `solo` for the cheaper single-grader path. |
+| "Score this" and paste a posting | Same, from pasted text (use this when LinkedIn shows a sign-in wall). |
+| "Mark Acme as Applied" | Updates the status everywhere (tracker, dashboard). |
+| "Add this to my bank: ..." | Adds a true fact as a bullet marked `source: user`, then the tailor can use it. |
+| `/publish-dashboard` | Creates the dashboard the first time, refreshes it afterwards. |
+
+## What is in this repository
+
+| Path | What it is | Edit it? |
+|---|---|---|
+| `CLAUDE.md` | The rules Claude follows in this project, loaded every session | Rarely; add your own standing rules at the bottom |
+| `.claude/skills/` | `/setup-job-search`, `/review-resume`, `/publish-dashboard` | No |
+| `.claude/agents/` | The graders (optimist, skeptic, ambitious), the chair, the solo reviewer, the lane classifier, the tailor, the optional executive editor | No (they are tuned together) |
+| `rubric.md` | The scoring rules: categories and weights, credit values, the knockout cap, score bands, how years are counted | Yes, carefully: keep the table layouts; the script reads them |
+| `tools/*.ps1` | The scripts that do the arithmetic, build the resume files and sync the dashboard | No |
+| `routines/daily-lead-scan.md` | The prompt of the nightly scan; it reads its settings from your config | Rarely; change the config instead |
+| `dashboard-page/` | The dashboard's page source (HTML, scripts, styles) and its data-source manifest | No |
+| `reference/` | The JSON shapes the agents and scripts share | No |
+| `templates/` | Blank starting files (config, dashboard data, tracker headers) that setup copies into place | No |
+| `resume-bank/postures.example.json` | The example positioning profiles that setup rewrites for you | No |
+
+## What setup creates (all git-ignored)
+
+These exist only on your machine; `.gitignore` keeps them out of any commit:
+`config/` (your settings), `dashboard/` (runs, resume versions, leads, questions, stories), `tracker/` (every review and gap), `resume-bank/bank.json` and `postures.json`, `jobs/`, `reports/`, `tailored/`, `drafts/`, `cache/`, your resume `.docx`, `routines/last-run.md` and `README-MINE.md`.
+
+**Keep your data out of git.** If you want to version your own search, use a separate private repository for that folder, or remove the ignore lines you want to track and keep the repository private. Never publish a repository that contains your resume, scores, notes or dashboard ids.
+
+## How it decides things (so you can trust or question it)
+
+- **Scores come from a script, not a model.** The graders grade each requirement of the posting (Met, Partial, Missing) and cite the resume line; `tools/score-review.ps1` adds the grades up with the weights in `rubric.md`. A well-qualified candidate usually lands at 75 to 85. A role scoring 55 to 70 is a stretch you can still apply to.
+- **It never invents anything.** A gap is either REWORD (you already have the fact, say it in the posting's words), ADD-IF-TRUE (you may have the fact; it asks, you answer) or EARN (you would have to do the thing). Tailored resumes only choose, order and tighten facts already in your bank; the builder refuses a number the bank does not contain.
+- **Two lanes, never mixed.** Hands-on and delivery roles (`ic`) are judged on a resume built to show hands-on work; leadership roles (`leadership`) on your resume of record plus an executive-style rewrite. Use one or both.
+- **The nightly scan searches by job-title phrases, then judges fit from the description.** It runs the phrases in your config on LinkedIn's public search (plus any boards and company career pages you add), opens each promising posting, and compares what it asks for with your bank and profiles. A role with an unusual title that none of your phrases reach can be missed, so tune the phrases over the first week. It skips postings whose top pay is at or below your floor, keeps postings with no pay, and adds at most `max_new_per_night`.
+- **Your resume stays on your machine.** The agents have no web access on purpose. The dashboard holds job titles, companies, scores and your notes, never contact details. Keep the artifact private.
+
+## Limits you should know
+
+- The first scan needs your permission approvals ("always allow" for the browser, PowerShell and artifact tools) or the scheduled run will wait for you. Run it once by hand and approve.
+- LinkedIn changes its pages and sometimes shows a sign-in wall; the scan logs what it could not read in `routines/last-run.md` and moves on. It never signs in and never works around a wall. Job boards have their own terms of use for automated access; read them and decide whether you are comfortable.
+- The scan reads public pages one at a time, the way you would; it does not apply to anything or message anyone. Check that a posting is still open before you apply.
+- Scores are a screening estimate by AI graders. They are useful for ordering roles and finding what to fix, not a prediction of any employer's decision.
+- Years of experience are counted strictly by default (a role counts only when its own lines show the posting's discipline). You can relax this during setup.
+
+## Updating
+
+Pull the latest version (`git pull`). Your own files are git-ignored, so an update only touches the machinery. If you edited `rubric.md` or `CLAUDE.md`, resolve those two files by hand.
+
+## License
+
+No license file is included yet. Until the owner adds one, the default is "all rights reserved": ask before reusing or redistributing.

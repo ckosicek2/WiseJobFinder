@@ -1,0 +1,72 @@
+{
+  "level_rules": [
+    "Match scope language to the target role's level. If the role is at or above the candidate's current level, keep the full scope.",
+    "If the role is below or alongside the candidate's level, or the posting is hands-on, express scope as partnership only where the bullet already says so (co-led, partnered, enabled). Never add partnership or hedging words that are not already in the bank, and never drop a scope fact outright.",
+    "Every cut is an emphasis choice for this one posting. The bank keeps the full history. Never cut an employer, a role or a date, and never cut the only bullet that evidences an importance-2 requirement.",
+    "Never change a number. A rewrite may reorder, tighten or choose a stored variant; it may not strengthen an ownership verb or add an outcome the bullet does not state."
+  ],
+  "postures": {
+    "org-shaping": {
+      "purpose": "Shapes how the organization works: operating model, organization and role design, governance, change and capability. For roles that lead a function, advise executives or own an operating model.",
+      "pick_when": "The posting leads with org design, operating model, workforce, change, governance or executive advisory; the level is Director or above; hands-on delivery is secondary.",
+      "emphasize_tags": [
+        "<your-tags-for-scope-and-leadership>",
+        "org-design",
+        "change-mgmt",
+        "transformation",
+        "people-leadership",
+        "exec-alignment",
+        "governance",
+        "outcome-metrics"
+      ],
+      "compress_tags": [
+        "tooling",
+        "automation",
+        "reporting-metrics"
+      ],
+      "cut_first": [
+        "tool-list"
+      ],
+      "preferred_variant": "leadership",
+      "reframe_over_cut": "Prefer rewriting a tool-heavy bullet value-first (same facts, outcome and company value before the tool) over cutting it. Use the stored `leadership` variant where one exists; cut only a bullet with no value story. Keep scope-and-efficiency call-outs (user counts, team size, lean operating model).",
+      "max_bullets": {
+        "<current-role-block-id>": 10,
+        "<previous-role-block-id>": 4,
+        "<older-role-block-id>": 3,
+        "<earliest-roles-block-id>": 3
+      },
+      "summary_stance": "Lead with organization and role design, change method and scale of people and platform. Present AI and automation as enterprise impact, not as tooling."
+    },
+    "systems-building": {
+      "purpose": "Builds and runs the enterprise systems that make work flow: platform, automation, AI delivery, governance-as-code, integrations and telemetry. For roles that lead platform, tooling, AI enablement or delivery-systems teams.",
+      "pick_when": "The posting leads with platform, automation, AI delivery, engineering enablement, tooling or delivery systems; hands-on credibility matters; the role is Manager to Senior Director.",
+      "emphasize_tags": [
+        "<your-tags-for-hands-on-delivery>",
+        "tooling",
+        "automation",
+        "delivery-systems",
+        "governance",
+        "reporting-metrics",
+        "integrations",
+        "cost-efficiency",
+        "outcome-metrics",
+        "scale"
+      ],
+      "compress_tags": [
+        "speaking",
+        "thought-leadership"
+      ],
+      "cut_first": [
+        "tool-list"
+      ],
+      "max_bullets": {
+        "<current-role-block-id>": 12,
+        "<previous-role-block-id>": 5,
+        "<older-role-block-id>": 3,
+        "<earliest-roles-block-id>": 3
+      },
+      "summary_stance": "Lead with the scale of what you build and run (users, teams, trains, deployments), your automation and delivery-systems results, and governance built into the workflow; keep one line on leading change and a team."
+    }
+  },
+  "_how_to_use": "EXAMPLE ONLY. The /setup-job-search skill copies this to resume-bank/postures.json and rewrites the purpose, pick_when, tags and stance text for your own career. The two posture names are fixed (the scripts map systems-building to the ic lane and everything else to the leadership lane); the text is yours. Replace the <...> block ids with the ids in your bank."
+}
