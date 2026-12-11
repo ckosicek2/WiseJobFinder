@@ -30,6 +30,8 @@ Claude creates your working files from the blank templates, interviews you (who 
 | `/review-resume <LinkedIn link>` | Full review: posting saved, requirements frozen, three graders and a chair, report, tailored resume, tracker, dashboard. Add `solo` for the cheaper single-grader path. |
 | "Score this" and paste a posting | Same, from pasted text (use this when LinkedIn shows a sign-in wall). |
 | "Mark Acme as Applied" | Updates the status everywhere (tracker, dashboard). |
+| Paste links into `routines/inbox.md` | The leads inbox. The next nightly run (or any session you ask) reviews every link under Waiting first, with no cap and no date or pay rule. Use it for the roles LinkedIn recommends to you, which a signed-out scan cannot see. |
+| "Run a 30-day backfill of the lead scan" | One-off wide sweep of postings from the last 30 days that are still open. Good for the first run. |
 | "Add this to my bank: ..." | Adds a true fact as a bullet marked `source: user`, then the tailor can use it. |
 | `/publish-dashboard` | Creates the dashboard the first time, refreshes it afterwards. |
 
@@ -43,6 +45,7 @@ Claude creates your working files from the blank templates, interviews you (who 
 | `rubric.md` | The scoring rules: categories and weights, credit values, the knockout cap, score bands, how years are counted | Yes, carefully: keep the table layouts; the script reads them |
 | `tools/*.ps1` | The scripts that do the arithmetic, build the resume files and sync the dashboard | No |
 | `routines/daily-lead-scan.md` | The prompt of the nightly scan; it reads its settings from your config | Rarely; change the config instead |
+| `routines/inbox.md` | Your leads inbox (created by setup, git-ignored) | Yes: paste links here |
 | `dashboard-page/` | The dashboard's page source (HTML, scripts, styles) and its data-source manifest | No |
 | `reference/` | The JSON shapes the agents and scripts share | No |
 | `templates/` | Blank starting files (config, dashboard data, tracker headers) that setup copies into place | No |
