@@ -22,6 +22,7 @@
     "max_new_per_night": 15,
     "leadership_queries": [],
     "ic_queries": [],
+    "use_ladders": false,
     "extra_boards": [],
     "company_boards": [],
     "skip_rules": []
