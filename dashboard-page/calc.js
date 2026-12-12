@@ -253,6 +253,167 @@ dash.calc('alljobs', {
   })
 });
 
+dash.calc('newleads', {
+  title: 'Apply next',
+  description: 'The five best-scoring leads in the lane being viewed that you have not managed yet: no status beyond New or Reviewed, and not scored below 40.',
+  inputs: ['laneleads'],
+  fn: (leads) => leads
+    .filter((x) => x.lead_group === 'todo' && typeof x.score === 'number' && x.score >= 40)
+    .sort((a, b) => b.score - a.score || a.order - b.order)
+    .slice(0, 5)
+});
+
+dash.calc('overview', {
+  title: 'Lead pipeline at a glance',
+  description: 'Counts for the lane being viewed: leads not yet managed, leads kicked out by a score below 40, leads rejected by the company, leads applied or further along, the leads pulled by the last search, and the average pay range of the leads that state pay.',
+  inputs: ['laneleads'],
+  fn: (leads) => {
+    const nums = (s) => (String(s || '').match(/\d[\d,]*(?:\.\d+)?\s*[kK]?/g) || []).map((x) => {
+      const k = /[kK]\s*$/.test(x);
+      const v = Number(x.replace(/[^\d.]/g, ''));
+      return k ? v * 1000 : v;
+    }).filter((v) => v >= 1000);
+    const isNotQ = (x) => typeof x.score === 'number' && x.score < 40;
+    const active = leads.filter((x) => !isNotQ(x));
+    const pays = leads.map((x) => nums(x.salary)).filter((n) => n.length);
+    const avg = (a) => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : null);
+    const lo = avg(pays.map((n) => Math.min.apply(null, n)));
+    const hi = avg(pays.map((n) => Math.max.apply(null, n)));
+    const k = (v) => '$' + Math.round(v / 1000) + 'K';
+    return [{
+      leads_all: leads.length,
+      leads_active: active.length,
+      leads_todo: active.filter((x) => x.lead_group === 'todo').length,
+      leads_notq: leads.filter(isNotQ).length,
+      leads_applied: leads.filter((x) => x.lead_group === 'applied').length,
+      leads_rejected: leads.filter((x) => x.status === 'Rejected').length,
+      leads_new: leads.filter((x) => x.is_new).length,
+      new_day: (leads.find((x) => x.is_new) || {}).found || 'none yet',
+      pay_n: pays.length,
+      pay_label: lo === null ? 'not shown' : k(lo) + ' to ' + k(hi)
+    }];
+  }
+});
+
+dash.calc('leadsperday', {
+  title: 'Leads added per day',
+  description: 'How many leads went on the board each day in the lane being viewed (the last 10 days that have leads), split by how they were found.',
+  inputs: ['laneleads'],
+  fn: (leads) => {
+    const by = {};
+    leads.forEach((x) => {
+      const d = String(x.found || '').slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+      const r = by[d] = by[d] || { day: d, nightly: 0, you: 0, search: 0, total: 0 };
+      r[x.origin_group] += 1;
+      r.total += 1;
+    });
+    return Object.keys(by).sort().slice(-10).reverse().map((d) => by[d]);
+  }
+});
+
+dash.calc('jobprogress', {
+  title: 'Jobs scored on more than one resume version',
+  description: 'Only jobs in the lane being viewed that were scored on at least two different resume versions, with the first and the latest score. This is the only fair way to see whether resume changes helped, because every job is scored against the same requirements each time.',
+  inputs: ['laneruns'],
+  fn: (runs) => {
+    const by = {};
+    runs.slice().sort((a, b) => a.order - b.order).forEach((r) => { (by[r.job] = by[r.job] || []).push(r); });
+    const rows = [];
+    Object.keys(by).forEach((job) => {
+      const v = by[job];
+      const ids = {};
+      v.forEach((r) => { ids[r.resume_id] = true; });
+      const versions = Object.keys(ids).length;
+      if (v.length < 2 || versions < 2) return;
+      const first = v[0];
+      const last = v[v.length - 1];
+      rows.push({ id: job, job: job, runs: v.length, versions: versions, first_score: first.score, last_score: last.score, change: last.score - first.score, first_resume: first.resume_name, last_resume: last.resume_name });
+    });
+    return rows.sort((a, b) => b.change - a.change || a.job.localeCompare(b.job));
+  }
+});
+
+dash.calc('scoredist', {
+  title: 'Where job scores land',
+  description: 'How many jobs in the lane being viewed fall in each score band, each job counted once at its score on that lane current resume (or its latest run).',
+  inputs: ['alljobs', 'judged'],
+  fn: (jobs, judged) => {
+    const lane = (judged[0] || {}).lane;
+    const mine = jobs.filter((x) => x.lane === lane && typeof x.score === 'number');
+    if (!mine.length) return [];
+    const bands = [['90 and up', 90, 1000], ['80 to 89', 80, 90], ['70 to 79', 70, 80], ['60 to 69', 60, 70], ['50 to 59', 50, 60], ['40 to 49', 40, 50], ['Below 40', -1000, 40]];
+    return bands.map((b) => {
+      const n = mine.filter((x) => x.score >= b[1] && x.score < b[2]).length;
+      return { band: b[0], jobs: n, pct: Math.round(n / mine.length * 100), good: b[1] >= 60 };
+    });
+  }
+});
+
+dash.calc('scoreshare', {
+  title: 'Share of jobs scoring 60 or higher',
+  description: 'Of the scored jobs in the lane being viewed, each counted once at its score on the lane current resume (or its latest run), how many score 60 or higher and what share that is.',
+  inputs: ['alljobs', 'judged'],
+  fn: (jobs, judged) => {
+    const lane = (judged[0] || {}).lane;
+    const mine = jobs.filter((x) => x.lane === lane && typeof x.score === 'number');
+    const good = mine.filter((x) => x.score >= 60).length;
+    return [{ good_n: good, scored_n: mine.length, share_label: mine.length ? Math.round(good / mine.length * 100) + '%' : 'not yet' }];
+  }
+});
+
+dash.calc('appliedweek', {
+  title: 'Applications in total and in the last 7 days',
+  description: 'Jobs in the lane being viewed that you applied for (Applied or any later status), and how many of them were applied for in the last 7 days. A job with no recorded day counts in the total only.',
+  inputs: ['lanejobs', 'applied'],
+  fn: (jobs, applied) => {
+    const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const set = ['Applied', 'Interviewing', 'Offer', 'Rejected', 'Withdrawn'];
+    const mine = jobs.filter((j) => set.indexOf(j.status) >= 0);
+    const t = new Date();
+    const today = Date.UTC(t.getFullYear(), t.getMonth(), t.getDate());
+    const dayN = (d) => { const p = String(d).split('-').map(Number); return Date.UTC(p[0], p[1] - 1, p[2]); };
+    let week = 0;
+    let undated = 0;
+    mine.forEach((j) => {
+      const a = applied.find((x) => norm(x.company) === norm(j.company) && norm(x.title) === norm(j.title));
+      if (!a || !/^\d{4}-\d{2}-\d{2}$/.test(String(a.applied_on || ''))) { undated += 1; return; }
+      const age = Math.round((today - dayN(a.applied_on)) / 86400000);
+      if (age >= 0 && age <= 6) week += 1;
+    });
+    return [{ applied_total: mine.length, applied_week: week, applied_undated: undated }];
+  }
+});
+
+dash.calc('rewritegain', {
+  title: 'What the resume rewrites added',
+  description: 'For each job in the lane being viewed whose first score was on the master or original resume and that was later scored on a rewritten (tailored or reworded) version, the gain from that first score to the best score on a rewritten version. Shown as the average and the median across those jobs.',
+  inputs: ['laneruns', 'resumes'],
+  fn: (runs, resumes) => {
+    const kind = {};
+    resumes.forEach((r) => { kind[r.id] = r.kind; });
+    const base = ['Original', 'Master', 'Baseline'];
+    const rewritten = ['Tailored', 'Reworded'];
+    const by = {};
+    runs.slice().sort((a, b) => a.order - b.order).forEach((r) => { (by[r.job] = by[r.job] || []).push(r); });
+    const gains = [];
+    Object.keys(by).forEach((job) => {
+      const v = by[job];
+      const first = v[0];
+      if (base.indexOf(kind[first.resume_id]) < 0) return;
+      const later = v.slice(1).filter((r) => r.resume_id !== first.resume_id && rewritten.indexOf(kind[r.resume_id]) >= 0);
+      if (!later.length) return;
+      gains.push(Math.max.apply(null, later.map((r) => r.score)) - first.score);
+    });
+    const sign = (n) => (n > 0 ? '+' : '') + (Math.round(n * 10) / 10);
+    if (!gains.length) return [{ gain_jobs: 0, gain_up: 0, gain_label: 'not yet', gain_median_label: 'not yet' }];
+    const sorted = gains.slice().sort((a, b) => a - b);
+    const mid = sorted.length % 2 ? sorted[(sorted.length - 1) / 2] : (sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2;
+    const avg = gains.reduce((s, g) => s + g, 0) / gains.length;
+    return [{ gain_jobs: gains.length, gain_up: gains.filter((g) => g > 0).length, gain_label: sign(avg) + ' points', gain_median_label: sign(mid) }];
+  }
+});
+
 dash.calc('laneview', {
   title: 'How the viewed lane is read',
   description: 'The perspective, what decides the score, resume rules and next steps for the lane being viewed. Nothing from the other lane is shown.',
@@ -289,19 +450,6 @@ dash.calc('newleadsmeta', {
       other_label: lane === 'ic' ? 'Leadership roles' : 'Hands-on roles',
       all_n: fresh.length
     }];
-  }
-});
-
-dash.calc('newleads', {
-  title: 'New leads in this lane',
-  description: 'Leads from the latest nightly scan for the lane being viewed, best score first. Leads that scored below 40 are left out. Nothing from the other lane is shown.',
-  inputs: ['leads', 'judged', 'newleadsmeta'],
-  fn: (leads, judged, meta) => {
-    const lane = (judged[0] || {}).lane;
-    const latest = (meta[0] || {}).latest;
-    return leads
-      .filter((x) => latest && String(x.found) === latest && x.lane === lane && !(typeof x.score === 'number' && x.score < 40))
-      .sort((a, b) => (typeof b.score === 'number' ? b.score : -1) - (typeof a.score === 'number' ? a.score : -1) || a.order - b.order);
   }
 });
 

@@ -197,6 +197,7 @@ Save-Rows 'questions' @((Read-RootJson 'dashboard/questions.json').questions)
 Save-Rows 'learnings' @((Read-RootJson 'dashboard/learnings.json').learnings)
 Save-Rows 'lanes' @((Read-RootJson 'dashboard/lanes.json').lanes)
 Save-Rows 'leads' @((Read-RootJson 'dashboard/leads.json').leads)
+if (Test-RootPath 'dashboard/applied.json') { Save-Rows 'applied' @((Read-RootJson 'dashboard/applied.json').applied) } else { Save-Rows 'applied' @() }
 $scoreOf = @{}
 foreach ($rv in $reviews) { $scoreOf[$rv.id] = $rv.score }
 $resRows = @()

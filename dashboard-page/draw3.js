@@ -59,7 +59,7 @@ const leadSortWords = (f, dir) => {
   if (f === 'found_label') return dir === 'desc' ? 'newest first' : 'oldest first';
   return dir === 'asc' ? 'A to Z' : 'Z to A';
 };
-const redrawLeadSort = () => { dash.draw('leadSortNote'); dash.draw('leadsBody'); };
+const redrawLeadSort = () => { jh.pageReset('tbl-leads'); dash.draw('leadSortNote'); dash.draw('leadsBody'); };
 // Header clicks are read from the table, never written into it (the page rules reject writes inside a table outside its draw function).
 const leadTable = document.getElementById('tbl-leads');
 if (leadTable) leadTable.addEventListener('click', (e) => {
@@ -137,7 +137,8 @@ dash.draw('storyCards', (el) => {
   if (!rows) { el.replaceChildren(); return; }
   const show = rows.filter((r) => (!jh.f.storyTheme || r.theme === jh.f.storyTheme) && (!jh.f.storyReq || splitComma(r.serves).indexOf(jh.f.storyReq) >= 0) && (!jh.f.storyStatus || r.status === jh.f.storyStatus));
   const fields = [['s', 'Situation'], ['t', 'Task'], ['a', 'Action: what you did, not the team'], ['r', 'Result, with its baseline']];
-  const card = d3.select(el).selectAll('article.jh-story').data(show, (r) => r.id).join((e) => {
+  const pgS = jh.paged(el, show, 5);
+  const card = d3.select(el).selectAll('article.jh-story').data(pgS.rows, (r) => r.id).join((e) => {
     const a = e.append('article').attr('class', 'jh-panel jh-story');
     a.append('div').attr('class', 'jh-learn-theme jh-st-theme');
     a.append('h4').attr('class', 'jh-h3 jh-st-title');
@@ -181,6 +182,7 @@ dash.draw('storyCards', (el) => {
     jh.autosave(tas, persist);
     sel.on('change', persist);
   });
+  pgS.done();
 });
 
 dash.draw('leadsEmpty', (el) => {
@@ -218,7 +220,7 @@ dash.draw('leadOriginSelect', (sel) => {
   sel.value = jh.f.leadOrigin || '';
 });
 
-const redrawLeads = () => { ['leadViewSelect', 'leadStatusSelect', 'leadOriginSelect', 'leadsBody', 'leadsEmpty'].forEach((n) => dash.draw(n)); };
+const redrawLeads = () => { jh.pageReset('tbl-leads'); ['leadViewSelect', 'leadStatusSelect', 'leadOriginSelect', 'leadsBody', 'leadsEmpty'].forEach((n) => dash.draw(n)); };
 
 const openLeads = document.getElementById('open-leads');
 if (openLeads) openLeads.addEventListener('click', () => { const b = document.querySelector('.jh-tab[data-tab="leads"]'); if (b) b.click(); });
@@ -242,14 +244,15 @@ dash.draw('newLeadsNote', (el) => {
   if (!r.latest) { t('No nightly scan has added a lead yet.'); el.replaceChildren(frag); return; }
   t('Found by the nightly scan on '); n('latest', String(r.latest)); t(': '); n('mine_n', String(r.mine_n)); t(' in this lane');
   if (r.other_n) { t(', and '); n('other_n', String(r.other_n)); t(' more under ' + r.other_label + ' (switch the lane above to see them)'); }
-  t('. Best score first. Leads that scored below 40 are left out. The Job leads tab lists everything, newest first.');
+  t('. The Job leads tab lists every lead, newest first.');
   el.replaceChildren(frag);
 });
 
 dash.draw('newLeadsBody', (el) => {
   const rows = jh.okRows('newleads');
   if (!rows) { el.replaceChildren(); return; }
-  const tr = d3.select(el).selectAll('tr').data(rows, (r) => r.id).join('tr').attr('data-key', (r) => r.id);
+  const pg = jh.paged(el, rows, 25);
+  const tr = d3.select(el).selectAll('tr').data(pg.rows, (r) => r.id).join('tr').attr('data-key', (r) => r.id);
   const cols = [{ f: 'score' }, { f: 'company' }, { f: 'title' }, { f: 'salary' }, { f: 'location' }, { f: 'link', widget: leadLink }, { f: 'note', cls: () => 'jh-long' }];
   tr.selectAll('td').data((r) => cols.map((c) => ({ c: c, r: r }))).join('td')
     .attr('class', (d) => (d.c.cls ? d.c.cls(d.r[d.c.f], d.r) : null))
@@ -258,12 +261,14 @@ dash.draw('newLeadsBody', (el) => {
       const v = d.r[d.c.f];
       this.textContent = (v === null || v === undefined) ? '' : (typeof v === 'number' ? jh.num(v) : String(v));
     });
+  pg.done();
 });
 
 dash.draw('leadsBody', (el) => {
   const rows = jh.okRows('laneleads');
   if (!rows) { el.replaceChildren(); return; }
-  const tr = d3.select(el).selectAll('tr').data(leadSorted(leadView(rows)), (r) => r.id).join('tr').attr('data-key', (r) => r.id).order();
+  const pg = jh.paged(el, leadSorted(leadView(rows)), 25);
+  const tr = d3.select(el).selectAll('tr').data(pg.rows, (r) => r.id).join('tr').attr('data-key', (r) => r.id).order();
   const cols = [
     { f: 'found_label', cls: (v, r) => (r.is_new ? 'jh-ok' : null), widget: (td, r) => { td.textContent = addedLabel(r); } },
     { f: 'company' }, { f: 'title' },
@@ -301,4 +306,5 @@ dash.draw('leadsBody', (el) => {
       const v = d.r[d.c.f];
       this.textContent = (v === null || v === undefined) ? '' : (typeof v === 'number' ? jh.num(v) : String(v));
     });
+  pg.done();
 });

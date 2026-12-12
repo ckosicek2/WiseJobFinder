@@ -151,6 +151,25 @@
       }
     },
     {
+      "id": "applied",
+      "data": {
+        "title": "Jobs applied for",
+        "description": "The day each job was applied for. A blank day means it is not known; those jobs count in the total but not in this week.",
+        "schedule": "Updated whenever a job status becomes Applied.",
+        "staleAfterHours": 720,
+        "source": {
+          "kind": "file",
+          "format": "json",
+          "name": "applied.json",
+          "url": "<filled in by the skill after upload_asset>"
+        },
+        "updated": {
+          "at": "<UTC now>",
+          "by": "Claude"
+        }
+      }
+    },
+    {
       "id": "learnings",
       "data": {
         "title": "Learnings so far",

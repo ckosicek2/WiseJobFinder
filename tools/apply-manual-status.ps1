@@ -85,7 +85,9 @@ foreach ($row in $incoming) {
         if ($hit) {
             $key = if ($hit.report_file) { [string]$hit.report_file } else { "$($hit.company) $($hit.title)" }
             try {
-                & powershell -NoProfile -File $logScript -SetStatus $key -Status ([string]$row.status) | Out-Null
+                $dayOf = (Get-Date).ToString('yyyy-MM-dd')
+                try { $dayOf = [datetimeoffset]::Parse($stamp).LocalDateTime.ToString('yyyy-MM-dd') } catch { }
+                & powershell -NoProfile -File $logScript -SetStatus $key -Status ([string]$row.status) -AppliedOn $dayOf | Out-Null
                 $trackerJobs += "$($hit.company) - $($hit.title)"
             } catch { $problems += "Tracker not updated for $($lead.company) ($($_.Exception.Message))." }
         }

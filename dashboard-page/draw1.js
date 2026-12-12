@@ -48,6 +48,83 @@ window.jh = (function () {
 
 const jh = window.jh;
 
+// Chart colors come from the --jh-s1..s3 tokens in app.css (categorical order: blue, orange, aqua), never from the host palette.
+jh.sc = function (i) { return 'var(--jh-s' + (i + 1) + ')'; };
+// Shared pager. Every long table body or card list calls jh.paged(el, rows, size) before it draws
+// (use the returned .rows) and pg.done() after it draws. The pager lives inside the draw's own element.
+jh.f.page = {};
+jh.f.pageTotal = {};
+jh.pageKey = function (el) {
+  const t = el.closest('table');
+  return t ? t.id : el.id;
+};
+jh.pageReset = function (key) { jh.f.page[key] = 1; };
+jh.paged = function (el, rows, size) {
+  const sz = size || 25;
+  const key = jh.pageKey(el);
+  Array.from(el.children).forEach((c) => { if (c.classList.contains('jh-pager') || c.classList.contains('jh-pagertr')) c.remove(); });
+  if (jh.f.pageTotal[key] !== rows.length) { jh.f.pageTotal[key] = rows.length; jh.f.page[key] = 1; }
+  const pages = Math.max(1, Math.ceil(rows.length / sz));
+  const page = Math.min(Math.max(1, jh.f.page[key] || 1), pages);
+  jh.f.page[key] = page;
+  return {
+    rows: rows.slice((page - 1) * sz, page * sz),
+    done: function () { jh.drawPager(el, page, pages, rows.length, sz); }
+  };
+};
+jh.drawPager = function (el, page, pages, total, sz) {
+  if (pages <= 1) return;
+  const nav = document.createElement('nav');
+  nav.className = 'jh-pager';
+  nav.setAttribute('aria-label', 'Pages');
+  const info = document.createElement('span');
+  info.className = 'jh-pageinfo';
+  info.textContent = ((page - 1) * sz + 1) + ' to ' + Math.min(page * sz, total) + ' of ' + total;
+  nav.appendChild(info);
+  const btn = (label, target, opts) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'jh-pgbtn';
+    b.dataset.page = String(target);
+    b.textContent = label;
+    if (opts && opts.disabled) b.disabled = true;
+    if (opts && opts.current) b.setAttribute('aria-current', 'page');
+    if (opts && opts.aria) b.setAttribute('aria-label', opts.aria);
+    nav.appendChild(b);
+  };
+  btn('Prev', page - 1, { disabled: page <= 1, aria: 'Previous page' });
+  let last = 0;
+  for (let p = 1; p <= pages; p++) {
+    if (p !== 1 && p !== pages && Math.abs(p - page) > 1) continue;
+    if (last && p - last > 1) { const d = document.createElement('span'); d.className = 'jh-pgdots'; d.textContent = '...'; nav.appendChild(d); }
+    btn(String(p), p, { current: p === page, aria: 'Page ' + p });
+    last = p;
+  }
+  btn('Next', page + 1, { disabled: page >= pages, aria: 'Next page' });
+  const tbl = el.closest('table');
+  if (tbl) {
+    const tr = document.createElement('tr');
+    tr.className = 'jh-pagertr';
+    const td = document.createElement('td');
+    td.colSpan = tbl.querySelectorAll('thead th').length || 1;
+    td.appendChild(nav);
+    tr.appendChild(td);
+    el.appendChild(tr);
+  } else {
+    el.appendChild(nav);
+  }
+};
+document.addEventListener('click', (e) => {
+  const b = e.target && e.target.closest ? e.target.closest('button.jh-pgbtn') : null;
+  if (!b || b.disabled) return;
+  const owner = b.closest('[data-draw]');
+  if (!owner) return;
+  jh.f.page[jh.pageKey(owner)] = Number(b.dataset.page) || 1;
+  dash.draw(owner.dataset.draw);
+  const top = owner.closest('table') || owner;
+  if (top.scrollIntoView) top.scrollIntoView({ block: 'start' });
+});
+
 function drawBars(el, rows, spec) {
   const root = d3.select(el);
   Array.from(el.childNodes).forEach((c) => { if (c.nodeType === 3) c.remove(); });
@@ -139,50 +216,85 @@ dash.draw('kpi', (el) => {
   el.textContent = (v === null || v === undefined) ? '—' : (el.dataset.fmt === 'int' ? String(Math.round(v)) : jh.num(v));
 });
 
+dash.draw('ovkpi', (el) => {
+  const d = dash.data(el.dataset.source);
+  if (d.status !== 'ok' || !d.data.length) { el.textContent = '—'; return; }
+  const v = d.data[0][el.dataset.field];
+  el.textContent = (v === null || v === undefined) ? '—' : (el.dataset.fmt === 'int' ? String(Math.round(v)) : String(v));
+});
+
+dash.draw('leadsPerDay', (el) => {
+  const d = dash.data('leadsperday');
+  if (d.status !== 'ok') { el.textContent = '—'; return; }
+  if (!d.data.length) { emptyNote(el, 'No leads on the board yet.'); return; }
+  Array.from(el.querySelectorAll('p')).forEach((p) => p.remove());
+  drawBars(el, d.data, {
+    key: (r) => r.day,
+    total: (r) => r.total,
+    label: (lab, r) => {
+      lab.append('span').text(r.day);
+      lab.append('b').attr('data-source', 'leadsperday').attr('data-field', 'total').attr('data-where', 'day=' + r.day).text(String(r.total));
+    },
+    parts: (r) => [{ v: r.nightly, color: jh.sc(0) }, { v: r.you, color: jh.sc(2) }, { v: r.search, color: jh.sc(1) }]
+  });
+  const root = d3.select(el);
+  root.selectAll('div.jh-legend').remove();
+  const lg = root.append('div').attr('class', 'jh-legend');
+  [['Nightly scan', 0], ['You sent it', 2], ['Earlier search', 1]].forEach((p) => lg.append('span').call((s) => { s.append('i').style('background', jh.sc(p[1])); s.append('span').text(p[0]); }));
+});
+
 dash.draw('scoreChart', (el) => {
-  const rv = dash.data('laneruns');
-  const jd = dash.data('judged');
-  const ru = dash.data('rules');
+  const d = dash.data('jobprogress');
   const root = d3.select(el);
   el.replaceChildren();
-  if (rv.status !== 'ok' || jd.status !== 'ok') { el.textContent = '—'; return; }
-  const rows = rv.data;
-  const j = jd.data[0] || {};
-  if (!rows.length) { emptyNote(el, 'No scored runs in this lane yet. The chart fills in after the first review.'); return; }
-  const ceilRow = ru.status === 'ok' ? ru.data.find((x) => x.rule === 'Ceiling while the years item is Missing' && x.job === j.job) : null;
-  const ceil = ceilRow ? ceilRow.value : null;
-  const w = Math.max(300, el.clientWidth || 320), h = 250, m = { t: 22, r: 14, b: rows.length > 7 ? 68 : 34, l: 34 };
-  const lo = Math.floor((d3.min(rows, (r) => r.score) - 4) / 5) * 5;
-  const hi = Math.max(ceil || 0, d3.max(rows, (r) => r.score)) + 4;
-  const x = d3.scalePoint(rows.map((r) => r.id), [m.l + 16, w - m.r - 16]);
-  const y = d3.scaleLinear([lo, hi], [h - m.b, m.t]);
-  const shortOf = (id) => (rows.find((r) => r.id === id) || {}).short;
+  if (d.status !== 'ok') { el.textContent = '—'; return; }
+  const rows = d.data;
+  if (!rows.length) { emptyNote(el, 'No job in this lane has been scored on more than one resume version yet. This chart fills in when a changed resume is scored against a job that already has a score.'); return; }
+  const w = Math.max(320, el.clientWidth || 340), rowH = 26, m = { t: 8, r: 44, b: 28, l: 150 };
+  const h = m.t + rows.length * rowH + m.b;
+  const lo = Math.max(0, Math.floor((d3.min(rows, (r) => Math.min(r.first_score, r.last_score)) - 5) / 10) * 10);
+  const x = d3.scaleLinear([lo, 100], [m.l, w - m.r]);
+  const col = (r) => (r.change > 0 ? 'var(--jh-good)' : (r.change < 0 ? 'var(--jh-lost)' : 'var(--jh-mute)'));
+  const short = (s) => (s.length > 26 ? s.slice(0, 25) + '...' : s);
   const svg = root.append('svg').attr('class', 'jh-svg').attr('viewBox', '0 0 ' + w + ' ' + h).attr('role', 'img')
-    .attr('aria-label', 'Score by resume version: ' + rows.map((r) => r.short + ' ' + r.score).join(', '));
-  const tickStep = Math.max(1, Math.ceil(rows.length / 10));
-  const tickIds = rows.filter((r, i) => (rows.length - 1 - i) % tickStep === 0).map((r) => r.id);
-  const xAxis = svg.append('g').attr('transform', 'translate(0,' + (h - m.b) + ')').call(d3.axisBottom(x).tickValues(tickIds).tickFormat(shortOf));
-  if (rows.length > 7) xAxis.selectAll('text').attr('transform', 'rotate(-45)').style('text-anchor', 'end').attr('dx', '-0.5em').attr('dy', '0.3em');
-  svg.append('g').attr('transform', 'translate(' + m.l + ',0)').call(d3.axisLeft(y).ticks(5));
-  if (ceil !== null && ceil !== undefined) {
-    svg.append('line').attr('x1', m.l).attr('x2', w - m.r).attr('y1', y(ceil)).attr('y2', y(ceil)).attr('stroke-dasharray', '4 3').style('stroke', 'var(--cds-chart-reference)');
-    const ceilY = y(ceil) - 5;
-    const gapTo = (arr) => d3.min(arr, (r) => Math.abs((y(r.score) - 15) - ceilY));
-    const ceilLeft = gapTo(rows.slice(0, 4)) >= gapTo(rows.slice(-4));
-    svg.append('text').attr('x', ceilLeft ? m.l + 4 : w - m.r).attr('y', ceilY).attr('text-anchor', ceilLeft ? 'start' : 'end').text('ceiling ' + jh.num(ceil));
-  }
-  svg.append('path').datum(rows).attr('fill', 'none').style('stroke', 'var(--cds-chart-axis)').attr('d', d3.line().x((r) => x(r.id)).y((r) => y(r.score)));
+    .attr('aria-label', 'First and latest score for each job scored on more than one resume version: ' + rows.map((r) => r.job + ' ' + r.first_score + ' to ' + r.last_score).join('; '));
+  svg.append('g').attr('transform', 'translate(0,' + (h - m.b) + ')').call(d3.axisBottom(x).ticks(6));
   const tip = root.append('div').attr('class', 'jh-tip').style('display', 'none');
-  const col = (r) => r.kind === 'logged' ? dash.colors[0] : dash.colors[1];
-  svg.selectAll('circle.jh-ring').data(rows.filter((r) => r.is_judged)).join('circle').attr('class', 'jh-ring').attr('cx', (r) => x(r.id)).attr('cy', (r) => y(r.score)).attr('r', 11).attr('fill', 'none').attr('stroke-width', 2).style('stroke', 'var(--color-fg)');
-  svg.selectAll('circle.jh-dot').data(rows).join('circle').attr('class', 'jh-dot').attr('cx', (r) => x(r.id)).attr('cy', (r) => y(r.score)).attr('r', 6).style('fill', col)
-    .on('mousemove', (event, r) => jh.showTip(el, tip, event, [r.label, 'Resume version: ' + r.resume_name + (r.is_judged ? ' (judged now)' : ''), 'Score ' + r.score + ', raw ' + jh.num(r.raw), r.note]))
-    .on('mouseleave', () => tip.style('display', 'none'));
-  svg.selectAll('text.jh-pt').data(rows.filter((r) => tickIds.indexOf(r.id) >= 0)).join('text').attr('class', 'jh-pt').attr('x', (r) => x(r.id)).attr('y', (r) => y(r.score) - 15).attr('text-anchor', 'middle').text((r) => r.score);
+  rows.forEach((r, i) => {
+    const yy = m.t + i * rowH + rowH / 2;
+    svg.append('text').attr('x', 2).attr('y', yy + 4).text(short(r.job));
+    svg.append('line').attr('x1', x(r.first_score)).attr('x2', x(r.last_score)).attr('y1', yy).attr('y2', yy).attr('stroke-width', 3).style('stroke', col(r));
+    svg.append('circle').attr('cx', x(r.first_score)).attr('cy', yy).attr('r', 5).attr('fill', 'var(--color-bg)').attr('stroke-width', 2).style('stroke', col(r));
+    svg.append('circle').attr('cx', x(r.last_score)).attr('cy', yy).attr('r', 5).style('fill', col(r));
+    svg.append('text').attr('x', w - m.r + 8).attr('y', yy + 4).text((r.change > 0 ? '+' : '') + r.change);
+    svg.append('rect').attr('x', 0).attr('y', yy - rowH / 2).attr('width', w).attr('height', rowH).attr('fill', 'transparent')
+      .on('mousemove', (event) => jh.showTip(el, tip, event, [r.job, 'First: ' + r.first_score + ' on ' + r.first_resume, 'Latest: ' + r.last_score + ' on ' + r.last_resume, r.runs + ' runs, ' + r.versions + ' resume versions']))
+      .on('mouseleave', () => tip.style('display', 'none'));
+  });
+  const up = rows.filter((r) => r.change > 0).length;
+  const down = rows.filter((r) => r.change < 0).length;
+  const avg = rows.reduce((s, r) => s + r.change, 0) / rows.length;
   const lg = root.append('div').attr('class', 'jh-legend');
-  lg.append('span').call((s) => { s.append('i').style('background', dash.colors[0]); s.append('span').text('Logged review'); });
-  lg.append('span').call((s) => { s.append('i').style('background', dash.colors[1]); s.append('span').text('Draft, not logged'); });
-  lg.append('span').text('Ringed: version judged now');
+  lg.append('span').text('Hollow dot: first score. Solid dot: latest score.');
+  lg.append('span').text(rows.length + ' jobs re-scored: ' + up + ' up, ' + (rows.length - up - down) + ' same, ' + down + ' down. Average change ' + (avg > 0 ? '+' : '') + jh.num(avg) + '.');
+});
+
+dash.draw('scoreDist', (el) => {
+  const d = dash.data('scoredist');
+  if (d.status !== 'ok') { el.textContent = '—'; return; }
+  if (!d.data.length) { emptyNote(el, 'No scored jobs in this lane yet.'); return; }
+  Array.from(el.querySelectorAll('p')).forEach((p) => p.remove());
+  drawBars(el, d.data, {
+    key: (r) => r.band,
+    total: (r) => r.jobs,
+    label: (lab, r) => {
+      lab.append('span').text(r.band);
+      const v = lab.append('span');
+      v.append('b').attr('data-source', 'scoredist').attr('data-field', 'jobs').attr('data-where', 'band=' + r.band).text(String(r.jobs));
+      v.append('span').text(' (' + r.pct + '%)');
+    },
+    parts: (r) => [{ v: r.jobs, color: r.good ? 'var(--jh-s1)' : 'var(--jh-mute)' }]
+  });
 });
 
 dash.draw('categoryChart', (el) => {
@@ -201,7 +313,7 @@ dash.draw('categoryChart', (el) => {
       v.append('span').text(' of ');
       v.append('b').attr('data-source', 'catjudged').attr('data-field', 'weight').attr('data-where', 'cat=' + r.cat).text(jh.num(r.weight));
     },
-    parts: (r) => [{ v: r.earned, color: dash.colors[0] }, { v: r.lost, color: 'var(--cds-chart-grid)' }]
+    parts: (r) => [{ v: r.earned, color: jh.sc(0) }, { v: r.lost, color: 'var(--cds-chart-grid)' }]
   });
   let tip = d3.select(el).select('.jh-tip');
   if (tip.empty()) tip = d3.select(el).append('div').attr('class', 'jh-tip').style('display', 'none');
@@ -253,7 +365,7 @@ dash.draw('funnelChart', (el) => {
       lab.append('span').text(r.stage);
       lab.append('b').attr('data-source', 'funnel').attr('data-field', 'jobs').attr('data-where', 'stage=' + r.stage).text(String(r.jobs));
     },
-    parts: (r) => [{ v: r.jobs, color: dash.colors[0] }]
+    parts: (r) => [{ v: r.jobs, color: jh.sc(0) }]
   });
 });
 
@@ -276,7 +388,7 @@ dash.draw('panelChart', (el) => {
     svg.append('text').attr('x', 2).attr('y', yy + 4).text(r.short + (r.is_judged ? ' *' : ''));
     svg.append('line').attr('x1', x(r.lens_min)).attr('x2', x(r.lens_max)).attr('y1', yy).attr('y2', yy).style('stroke', 'var(--cds-chart-axis)').attr('stroke-width', 3);
     [['lens_optimist', 0], ['lens_skeptic', 2], ['lens_ambitious', 1]].forEach((p) => {
-      svg.append('circle').attr('cx', x(r[p[0]])).attr('cy', yy).attr('r', 5).style('fill', dash.colors[p[1]]);
+      svg.append('circle').attr('cx', x(r[p[0]])).attr('cy', yy).attr('r', 5).style('fill', jh.sc(p[1]));
     });
     svg.append('path').attr('d', d3.symbol().type(d3.symbolDiamond).size(110)()).attr('transform', 'translate(' + x(r.score) + ',' + yy + ')').style('fill', 'var(--color-fg)');
     svg.append('rect').attr('x', 0).attr('y', yy - rowH / 2).attr('width', w).attr('height', rowH).attr('fill', 'transparent')
@@ -284,7 +396,7 @@ dash.draw('panelChart', (el) => {
       .on('mouseleave', () => tip.style('display', 'none'));
   });
   const lg = root.append('div').attr('class', 'jh-legend');
-  [['Optimist', 0], ['Skeptic', 2], ['Ambitious', 1]].forEach((p) => lg.append('span').call((s) => { s.append('i').style('background', dash.colors[p[1]]); s.append('span').text(p[0]); }));
+  [['Optimist', 0], ['Skeptic', 2], ['Ambitious', 1]].forEach((p) => lg.append('span').call((s) => { s.append('i').style('background', jh.sc(p[1])); s.append('span').text(p[0]); }));
   lg.append('span').text('Diamond: final score');
   lg.append('span').text('* judged version');
 });
@@ -293,7 +405,7 @@ dash.draw('levers', (el) => {
   const rows = jh.okRows('levers');
   if (!rows) { el.textContent = '—'; return; }
   Array.from(el.childNodes).forEach((c) => { if (c.nodeType === 3) c.remove(); });
-  const li = d3.select(el).selectAll('li').data(rows.slice(0, 6), (r) => r.id).join('li');
+  const li = d3.select(el).selectAll('li').data(rows.slice(0, Number(el.dataset.limit) || 6), (r) => r.id).join('li');
   li.each(function (r) {
     const s = d3.select(this);
     s.selectAll('*').remove();
@@ -309,7 +421,7 @@ dash.draw('levers', (el) => {
 dash.draw('stuckList', (el) => {
   const rows = jh.okRows('gapsjudged');
   if (!rows) { el.textContent = '—'; return; }
-  const stuck = rows.filter((g) => g.stuck === true).sort((a, b) => b.points_lost - a.points_lost).slice(0, 6);
+  const stuck = rows.filter((g) => g.stuck === true).sort((a, b) => b.points_lost - a.points_lost).slice(0, Number(el.dataset.limit) || 6);
   if (!stuck.length) { el.replaceChildren(); el.textContent = rows.length ? 'None. Every repeated gap is improving or closed.' : 'No gaps to show for this resume version.'; return; }
   Array.from(el.childNodes).forEach((c) => { if (c.nodeType === 3) c.remove(); });
   const li = d3.select(el).selectAll('li').data(stuck, (g) => g.tag).join('li');
