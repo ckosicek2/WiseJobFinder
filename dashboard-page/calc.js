@@ -288,6 +288,7 @@ dash.calc('overview', {
       leads_applied: leads.filter((x) => x.lead_group === 'applied').length,
       leads_rejected: leads.filter((x) => x.status === 'Rejected').length,
       leads_new: leads.filter((x) => x.is_new).length,
+      leads_applied_closed: leads.filter((x) => x.lead_group === 'applied' && x.closed_on).length,
       leads_stale: active.filter((x) => x.lead_group === 'todo' && x.age_group === 'stale').length,
       new_day: (leads.find((x) => x.is_new) || {}).found || 'none yet',
       pay_n: pays.length,

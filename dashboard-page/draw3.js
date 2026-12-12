@@ -284,7 +284,15 @@ dash.draw('leadsBody', (el) => {
   const tr = d3.select(el).selectAll('tr').data(pg.rows, (r) => r.id).join('tr').attr('data-key', (r) => r.id).order();
   const cols = [
     { f: 'found_label', cls: (v, r) => (r.is_new ? 'jh-ok' : null), widget: (td, r) => { td.textContent = addedLabel(r); } },
-    { f: 'age_days', cls: (v, r) => (r.age_group === 'stale' ? 'jh-bad' : (r.age_group === 'aging' ? 'jh-warn' : null)), widget: (td, r) => { td.textContent = r.age_label || 'unknown'; } },
+    { f: 'age_days', cls: (v, r) => (r.age_group === 'stale' ? 'jh-bad' : (r.age_group === 'aging' ? 'jh-warn' : null)), widget: (td, r) => {
+      td.textContent = r.age_label || 'unknown';
+      if (r.closed_on) {
+        const d = document.createElement('div');
+        d.className = 'jh-help';
+        d.textContent = (r.lead_group === 'applied' ? 'posting closed ' : 'closed ') + r.closed_on;
+        td.appendChild(d);
+      }
+    } },
     { f: 'company' }, { f: 'title' },
     { f: 'origin', cls: (v, r) => (r.origin_group === 'nightly' ? 'jh-ok' : null), widget: (td, r) => {
       td.replaceChildren();

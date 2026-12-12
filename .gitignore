@@ -24,6 +24,7 @@
 /cache/*
 !/cache/.keep
 /routines/last-run.md
+/routines/last-validation.md
 /routines/backlog.md
 /routines/inbox.md
 *.bak
