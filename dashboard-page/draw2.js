@@ -42,7 +42,8 @@ if (fCov) fCov.addEventListener('change', () => { jh.f.cov = fCov.value; dash.dr
 if (fSStatus) fSStatus.addEventListener('change', () => { jh.f.storyStatus = fSStatus.value; dash.draw('storyCards'); });
 
 function fillBody(el, rows, cols, key) {
-  const tr = d3.select(el).selectAll('tr').data(rows, (r) => r[key]).join('tr').attr('data-key', (r) => r[key]);
+  const pg = jh.paged(el, rows, 25);
+  const tr = d3.select(el).selectAll('tr').data(pg.rows, (r) => r[key]).join('tr').attr('data-key', (r) => r[key]);
   tr.selectAll('td').data((r) => cols.map((c) => ({ c: c, r: r }))).join('td')
     .attr('class', (d) => (d.c.cls ? d.c.cls(d.r[d.c.f], d.r) : null))
     .each(function (d) {
@@ -50,6 +51,7 @@ function fillBody(el, rows, cols, key) {
       const v = d.r[d.c.f];
       this.textContent = (v === null || v === undefined) ? '' : (typeof v === 'number' ? num(v) : String(v));
     });
+  pg.done();
 }
 const gradeCls = (v) => v === 'Met' ? 'jh-ok' : (v === 'Partial' ? 'jh-warn' : (v === 'Missing' ? 'jh-bad' : null));
 const long = () => 'jh-long';
@@ -124,7 +126,8 @@ dash.draw('jobCards', (el) => {
   const all = jh.okRows('lanejobs');
   if (!all) { el.textContent = '—'; return; }
   Array.from(el.childNodes).forEach((c) => { if (c.nodeType === 3) c.remove(); });
-  const jobs = all;
+  const pgJ = jh.paged(el, all, 10);
+  const jobs = pgJ.rows;
   const notes = jh.okRows('notes') || [];
   const statuses = ['Reviewed', 'Planned', 'Applied', 'Interviewing', 'Offer', 'Rejected', 'Passed', 'Withdrawn'];
   const card = d3.select(el).selectAll('article.jh-jobcard').data(jobs, (j) => j.id).join((e) => {
@@ -168,13 +171,15 @@ dash.draw('jobCards', (el) => {
     sel.property('value', j.status);
     sel.on('change', function () { a.select('.jh-jc-tell').text('To record this, tell Claude: Mark ' + j.company + ' as ' + this.value); });
   });
+  pgJ.done();
 });
 
 dash.draw('questions', (el) => {
   const all = jh.okRows('questions');
   if (!all) { el.textContent = '—'; return; }
   Array.from(el.childNodes).forEach((c) => { if (c.nodeType === 3) c.remove(); });
-  const qs = all.filter((q) => q.lane === jh.lane());
+  const pgQ = jh.paged(el, all.filter((q) => q.lane === jh.lane()), 10);
+  const qs = pgQ.rows;
   const ans = jh.okRows('answers') || [];
   const card = d3.select(el).selectAll('article.jh-q').data(qs, (r) => r.id).join((e) => {
     const a = e.append('article').attr('class', 'jh-panel jh-q');
@@ -204,6 +209,7 @@ dash.draw('questions', (el) => {
     if (document.activeElement !== ta && !ta.__dirty && ta.value !== saved) ta.value = saved;
     jh.autosave([ta], () => { const snap = ta.value; return jh.save('answers', r.id, { answer: snap }).then((ok) => { if (ok && ta.value === snap) ta.__dirty = false; }); });
   });
+  pgQ.done();
 });
 
 dash.draw('qEmpty', (el) => {
@@ -224,7 +230,8 @@ dash.draw('learningCards', (el) => {
   if (!rows) { el.textContent = '—'; return; }
   Array.from(el.childNodes).forEach((c) => { if (c.nodeType === 3) c.remove(); });
   const show = rows.filter((r) => (!r.lane || r.lane === 'both' || r.lane === jh.lane()) && (!jh.f.theme || r.theme === jh.f.theme));
-  const card = d3.select(el).selectAll('article.jh-learn').data(show, (r) => r.id).join('article').attr('class', 'jh-panel jh-learn');
+  const pgL = jh.paged(el, show, 10);
+  const card = d3.select(el).selectAll('article.jh-learn').data(pgL.rows, (r) => r.id).join('article').attr('class', 'jh-panel jh-learn');
   card.each(function (r) {
     const a = d3.select(this);
     a.selectAll('*').remove();
@@ -236,4 +243,5 @@ dash.draw('learningCards', (el) => {
     src.append('span').text(' Source: ');
     src.append('span').attr('data-source', 'learnings').attr('data-field', 'source').attr('data-where', 'id=' + r.id).text(r.source);
   });
+  pgL.done();
 });

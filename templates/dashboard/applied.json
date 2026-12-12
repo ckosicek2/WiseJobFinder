@@ -1,0 +1,4 @@
+{
+  "note": "Day each job was applied for. applied_on is blank when the day is unknown. Written by tools/log-review.ps1 when a status becomes Applied.",
+  "applied": []
+}

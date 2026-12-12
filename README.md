@@ -31,6 +31,7 @@ Claude creates your working files from the blank templates, interviews you (who 
 | "Score this" and paste a posting | Same, from pasted text (use this when LinkedIn shows a sign-in wall). |
 | "Mark Acme as Applied" | Updates the status everywhere (tracker, dashboard). |
 | Paste links into `routines/inbox.md` | The leads inbox. The next nightly run (or any session you ask) reviews every link under Waiting first, with no cap and no date or pay rule. Use it for the roles LinkedIn recommends to you, which a signed-out scan cannot see. |
+| "Schedule the nightly lead validation" | Creates a second scheduled task from `routines/lead-validation.md` that checks every night whether jobs you applied for, and your open leads, are still accepting applications. |
 | "Run a 30-day backfill of the lead scan" | One-off wide sweep of postings from the last 30 days that are still open. Good for the first run. |
 | "Add this to my bank: ..." | Adds a true fact as a bullet marked `source: user`, then the tailor can use it. |
 | `/publish-dashboard` | Creates the dashboard the first time, refreshes it afterwards. |

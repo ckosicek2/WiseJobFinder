@@ -15,6 +15,7 @@ param(
     [switch]$Rebuild,
     [string]$SetStatus,
     [string]$Status,
+    [string]$AppliedOn,
     [string]$Root
 )
 
@@ -184,6 +185,24 @@ if ($SetStatus) {
     foreach ($row in $rows) { if ((Get-JobKey $row) -eq $keys[0]) { $row.status = $Status } }
     Write-Rows $rows $appsPath $appHeaders
     Write-Host "Status for $($hits[0].company) - $($hits[0].title) set to $Status (all versions)"
+    # Remember the day a job was applied for, so the dashboard can count applications this week.
+    if ($Status -eq 'Applied') {
+        $apPath = Join-Path $Root 'dashboard/applied.json'
+        $apList = @()
+        if (Test-Path -LiteralPath $apPath) {
+            $apObj = Get-Content -LiteralPath $apPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            $apList = @($apObj.applied)
+        }
+        $apDay = $AppliedOn
+        if (-not $apDay) { $apDay = (Get-Date).ToString('yyyy-MM-dd') }
+        $apHit = $apList | Where-Object { ([string]$_.company).ToLower() -eq ([string]$hits[0].company).ToLower() -and ([string]$_.title).ToLower() -eq ([string]$hits[0].title).ToLower() }
+        if (-not $apHit) {
+            $apList += [pscustomobject]@{ company = [string]$hits[0].company; title = [string]$hits[0].title; applied_on = $apDay }
+            $apOut = [ordered]@{ note = 'Day each job was applied for. applied_on is blank when the day is unknown. Written by tools/log-review.ps1 when a status becomes Applied.'; applied = @($apList) }
+            [System.IO.File]::WriteAllText($apPath, (ConvertTo-Json -InputObject $apOut -Depth 4), (New-Object System.Text.UTF8Encoding($false)))
+            Write-Host "Recorded applied day $apDay"
+        }
+    }
 }
 elseif ($Rebuild -and (Test-Path -LiteralPath $appsPath)) {
     # Rewrite once so rows gain the seq column.
