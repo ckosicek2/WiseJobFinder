@@ -16,7 +16,7 @@ This repository holds only the machinery. It contains nothing about any person: 
 
 ## Start here (about 20 minutes, most of it answering questions)
 
-1. Get the repo: `git clone <this repository's URL>` (or download and unzip it).
+1. Get the repo: `git clone https://github.com/ckosicek2/WiseJobFinder.git` (or download and unzip it from that page).
 2. Copy your resume `.docx` into the folder, next to this README.
 3. In the Claude desktop app, open the **Code** tab, choose **Select folder**, and pick this folder.
 4. Type: `/setup-job-search`

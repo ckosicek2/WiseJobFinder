@@ -281,7 +281,16 @@ dash.draw('leadsBody', (el) => {
       a.textContent = 'Open on ' + (r.source || 'the web');
       td.appendChild(a);
     } },
-    { f: 'status', cls: (v) => (v === 'Not checked' ? 'jh-warn' : null) },
+    { f: 'status', cls: (v) => (v === 'Not checked' ? 'jh-warn' : null), widget: (td, r) => {
+      // A status picked here is saved as a leadstatus row, wins over every other source, and is copied into the project by tools/apply-manual-status.ps1.
+      const opts = ['New', 'Reviewed', 'Planned', 'Applied', 'Interviewing', 'Offer', 'Rejected', 'Passed', 'Withdrawn'];
+      if (opts.indexOf(r.status) < 0) opts.push(r.status);
+      const sel = d3.select(td).selectAll('select').data([r]).join('select').attr('class', 'dash-select jh-mini').attr('aria-label', 'Status of ' + r.company + ', ' + r.title);
+      sel.selectAll('option').data(opts).join('option').attr('value', (s) => s).text((s) => s);
+      sel.property('value', r.status);
+      sel.on('change', function (event, d) { jh.save('leadstatus', d.id, { status: this.value, company: d.company, title: d.title }); });
+      d3.select(td).selectAll('div.jh-help').data(r.status_manual ? [r] : []).join('div').attr('class', 'jh-help').text('set by you');
+    } },
     { f: 'score' },
     { f: 'note', cls: () => 'jh-long' }
   ];
