@@ -27,7 +27,7 @@ Claude creates your working files from the blank templates, interviews you (who 
 
 | You type | What happens |
 |---|---|
-| `/build-my-resume` | Coaching for a weak resume, before or after setup: finds what holds each bullet back, interviews you one role at a time for the true facts that are missing, proposes clearer bullets for you to accept or reject, and builds a clean copy of your resume. Never invents a fact and never changes your file. |
+| `/build-my-resume` | Coaching for a weak resume (executive leader or hands-on IC, written differently), before or after setup: finds what holds each bullet back, interviews you one role at a time for the true facts that are missing, proposes clearer bullets for you to accept or reject, and builds a clean copy of your resume. Never invents a fact and never changes your file. |
 | `/review-resume <LinkedIn link>` | Full review: posting saved, requirements frozen, three graders and a chair, report, tailored resume, tracker, dashboard. Add `solo` for the cheaper single-grader path. |
 | "Score this" and paste a posting | Same, from pasted text (use this when LinkedIn shows a sign-in wall). |
 | "Mark Acme as Applied" | Updates the status everywhere (tracker, dashboard). |

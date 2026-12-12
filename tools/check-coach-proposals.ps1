@@ -1,13 +1,15 @@
 # Checks the resume coach's proposals before the candidate sees them.
 #
 #   powershell -NoProfile -File tools/check-coach-proposals.ps1
-#   powershell -NoProfile -File tools/check-coach-proposals.ps1 -Proposals drafts/coach/proposals.json -Answers drafts/coach/answers.json
+#   powershell -NoProfile -File tools/check-coach-proposals.ps1 -Lane ic -Proposals drafts/coach/proposals-ic.json -Answers drafts/coach/answers.json
 #
 # Rejects (PROBLEMS, exit 1) any number in a proposed bullet or summary that is not in the original bullet or in the
 # candidate's own answers, any bullet id that is not in the bank, and a bullet that is far too long. Warns (does not fail)
-# about weak wording and about ownership verbs the original and the answers do not use, so the skill can ask the candidate.
+# about weak wording, about ownership verbs the original and the answers do not use, and (with -Lane ic) about a named tool or
+# technical term the original has that the proposal drops, so the skill can ask the candidate. Lane is leadership or ic.
 # Keep this file ASCII-only (Windows PowerShell 5.1 reads scripts as ANSI).
 param(
+    [string]$Lane = 'leadership',
     [string]$Proposals = 'drafts/coach/proposals.json',
     [string]$Answers = 'drafts/coach/answers.json',
     [string]$Bank = 'resume-bank/bank.json',
@@ -65,6 +67,16 @@ foreach ($p in @($prop.bullets)) {
     foreach ($vp in @($b.variants.PSObject.Properties)) { $orig = "$orig $($vp.Value.label) $($vp.Value.body)" }
     $mine = "$($ansBy[$id])"
     Test-Text "bullet $id" "$($p.label) $($p.body)" "$orig $mine" "$orig $mine"
+    if ($Lane -eq 'ic') {
+        # An IC bullet keeps its named tools: warn when the original names one that the proposal no longer mentions.
+        $mineText = "$($p.label) $($p.body)"
+        $origOnly = "$($b.label) $($b.body)"
+        $toolRx = '(?:\b[A-Z]{2,}[a-z0-9]*\b|\b[A-Z][a-z]+[A-Z][A-Za-z0-9]*\b|(?<=[a-z,] )[A-Z][A-Za-z0-9\.\+#]+)'
+        foreach ($m in [regex]::Matches($origOnly, $toolRx)) {
+            $tok = $m.Value.TrimEnd('.')
+            if ($tok.Length -ge 2 -and $mineText.IndexOf($tok, [System.StringComparison]::OrdinalIgnoreCase) -lt 0) { $warns += "bullet $id (IC lane): the original names '$tok' and the proposal drops it; keep named tools." }
+        }
+    }
 }
 foreach ($nb in @($prop.new_bullets)) {
     Test-Text "new bullet in $($nb.block)" "$($nb.label) $($nb.body)" $allAns $allAns
