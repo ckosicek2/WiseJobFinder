@@ -309,6 +309,17 @@
       }
     },
     {
+      "id": "leadstatus",
+      "data": {
+        "title": "My lead statuses",
+        "description": "Application status you set by hand on the Job leads tab. It wins over every other status, and Claude copies it into the tracker and lead list. Saved on this page, visible only to you.",
+        "source": {
+          "kind": "store",
+          "path": "data/users/me/jobhunt/leadstatus"
+        }
+      }
+    },
+    {
       "id": "prefs",
       "data": {
         "title": "My page settings",

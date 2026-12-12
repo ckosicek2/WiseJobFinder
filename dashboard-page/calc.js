@@ -308,8 +308,8 @@ dash.calc('newleads', {
 dash.calc('laneleads', {
   title: 'Job leads for this lane',
   description: 'Roles found by search in your target area or remote, for the lane being viewed, newest first and best score first within a day. Leads from the latest nightly scan are marked NEW. Each lead shows the date it was added, and its status is taken from your tracker when the same job was reviewed there, so a job you applied for always shows as applied. Nothing from the other lane is shown.',
-  inputs: ['leads', 'judged', 'newleadsmeta', 'jobs'],
-  fn: (leads, judged, meta, jobs) => {
+  inputs: ['leads', 'judged', 'newleadsmeta', 'jobs', 'leadstatus'],
+  fn: (leads, judged, meta, jobs, leadstatus) => {
     const latest = (meta[0] || {}).latest;
     const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
     const urlKey = (u) => String(u || '').split('?')[0].replace(/\/+$/, '').toLowerCase();
@@ -318,11 +318,12 @@ dash.calc('laneleads', {
     return leads.filter((x) => x.lane === (judged[0] || {}).lane)
       .map((x) => {
         const job = jobs.find((q) => (urlKey(q.url) && urlKey(q.url) === urlKey(x.link)) || (norm(q.company) === norm(x.company) && norm(q.title) === norm(x.title)));
-        const status = job && (appliedSet.includes(job.status) || passedSet.includes(job.status)) ? job.status : x.status;
+        const man = leadstatus.find((m) => m.id === x.id && m.status);
+        const status = man ? man.status : (job && (appliedSet.includes(job.status) || passedSet.includes(job.status)) ? job.status : x.status);
         const group = appliedSet.includes(status) ? 'applied' : (passedSet.includes(status) ? 'passed' : 'todo');
         const og = x.origin === 'Nightly scan' ? 'nightly' : (x.origin === 'You provided' ? 'you' : 'search');
         const ol = og === 'nightly' ? 'Nightly scan' : (og === 'you' ? 'You sent or pasted it' : 'Earlier search');
-        return Object.assign({}, x, { status: status, lead_group: group, origin_group: og, origin_label: ol });
+        return Object.assign({}, x, { status: status, status_manual: !!man, lead_group: group, origin_group: og, origin_label: ol });
       })
       .map((x) => Object.assign({}, x, { is_new: !!latest && String(x.found) === latest, found_label: (latest && String(x.found) === latest ? 'NEW ' : '') + (x.found || '') }))
       .sort((a, b) => String(b.found || '').localeCompare(String(a.found || '')) || (typeof b.score === 'number' ? b.score : -1) - (typeof a.score === 'number' ? a.score : -1) || a.order - b.order);
