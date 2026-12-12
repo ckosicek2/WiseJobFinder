@@ -77,6 +77,7 @@
 .jh-mini{font-size:var(--cds-font-size-caption)}
 .jh-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:var(--cds-gap-md)}
 .jh-in,.jh-ta{width:100%;box-sizing:border-box;font:inherit;padding:6px 8px;border:1px solid var(--color-border-line);border-radius:6px;background:var(--color-bg);color:var(--color-fg)}
+.jh-in.jh-num{width:110px;margin-left:8px}
 .jh-ta{min-height:76px;resize:vertical}
 .jh-field{display:block;margin-top:8px;font-size:var(--cds-font-size-caption);color:var(--color-fg-muted)}
 .jh-q-head{display:flex;justify-content:space-between;gap:8px;margin-bottom:6px}
