@@ -258,7 +258,7 @@ dash.calc('newleads', {
   description: 'The five best-scoring leads in the lane being viewed that you have not managed yet: no status beyond New or Reviewed, and not scored below 40.',
   inputs: ['laneleads'],
   fn: (leads) => leads
-    .filter((x) => x.lead_group === 'todo' && typeof x.score === 'number' && x.score >= 40)
+    .filter((x) => x.lead_group === 'todo' && x.age_group !== 'stale' && typeof x.score === 'number' && x.score >= 40)
     .sort((a, b) => b.score - a.score || a.order - b.order)
     .slice(0, 5)
 });
@@ -288,6 +288,7 @@ dash.calc('overview', {
       leads_applied: leads.filter((x) => x.lead_group === 'applied').length,
       leads_rejected: leads.filter((x) => x.status === 'Rejected').length,
       leads_new: leads.filter((x) => x.is_new).length,
+      leads_stale: active.filter((x) => x.lead_group === 'todo' && x.age_group === 'stale').length,
       new_day: (leads.find((x) => x.is_new) || {}).found || 'none yet',
       pay_n: pays.length,
       pay_label: lo === null ? 'not shown' : k(lo) + ' to ' + k(hi)
@@ -463,6 +464,18 @@ dash.calc('laneleads', {
     const urlKey = (u) => String(u || '').split('?')[0].replace(/\/+$/, '').toLowerCase();
     const appliedSet = ['Applied', 'Interviewing', 'Offer', 'Rejected', 'Withdrawn'];
     const passedSet = ['Passed', 'Closed'];
+    const t0 = new Date();
+    const today0 = Date.UTC(t0.getFullYear(), t0.getMonth(), t0.getDate());
+    const dayOf = (d) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || '')); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : null; };
+    const ageOf = (x) => {
+      const posted = dayOf(x.posted);
+      const base = posted !== null ? posted : dayOf(x.found);
+      if (base === null) return { age_days: null, age_group: '', age_label: '' };
+      const days = Math.max(0, Math.round((today0 - base) / 86400000));
+      const group = days <= 21 ? 'fresh' : (days <= 45 ? 'aging' : 'stale');
+      const basis = posted === null ? ' since added' : (x.posted_basis === 'estimated' ? ' (estimated)' : '');
+      return { age_days: days, age_group: group, age_label: (days === 0 ? 'today' : days + (days === 1 ? ' day' : ' days')) + basis + (group === 'stale' ? ', stale' : (group === 'aging' ? ', aging' : '')) };
+    };
     return leads.filter((x) => x.lane === (judged[0] || {}).lane)
       .map((x) => {
         const job = jobs.find((q) => (urlKey(q.url) && urlKey(q.url) === urlKey(x.link)) || (norm(q.company) === norm(x.company) && norm(q.title) === norm(x.title)));
@@ -473,7 +486,7 @@ dash.calc('laneleads', {
         const ol = og === 'nightly' ? 'Nightly scan' : (og === 'you' ? 'You sent or pasted it' : 'Earlier search');
         return Object.assign({}, x, { status: status, status_manual: !!man, lead_group: group, origin_group: og, origin_label: ol });
       })
-      .map((x) => Object.assign({}, x, { is_new: !!latest && String(x.found) === latest, found_label: (latest && String(x.found) === latest ? 'NEW ' : '') + (x.found || '') }))
+      .map((x) => Object.assign({}, x, { is_new: !!latest && String(x.found) === latest, found_label: (latest && String(x.found) === latest ? 'NEW ' : '') + (x.found || '') }, ageOf(x)))
       .sort((a, b) => String(b.found || '').localeCompare(String(a.found || '')) || (typeof b.score === 'number' ? b.score : -1) - (typeof a.score === 'number' ? a.score : -1) || a.order - b.order);
   }
 });

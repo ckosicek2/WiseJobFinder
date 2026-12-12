@@ -4,7 +4,9 @@ const splitComma = (s) => String(s || '').split(',').map((x) => x.trim()).filter
 const isNotQualified = (r) => typeof r.score === 'number' && r.score < 40;
 if (jh.f && jh.f.leadStatus === undefined) jh.f.leadStatus = 'todo';
 const leadStage = (rows) => rows.filter((r) => (jh.f.leadView === 'notq') === isNotQualified(r));
-const leadView = (rows) => leadStage(rows).filter((r) => (!jh.f.leadStatus || r.lead_group === jh.f.leadStatus) && (!jh.f.leadOrigin || r.origin_group === jh.f.leadOrigin));
+const leadView = (rows) => leadStage(rows).filter((r) => (!jh.f.leadStatus || r.lead_group === jh.f.leadStatus) && (!jh.f.leadOrigin || r.origin_group === jh.f.leadOrigin) && (!jh.f.leadAge || r.age_group === jh.f.leadAge));
+const fLeadAge = document.getElementById('f-leadage');
+if (fLeadAge) fLeadAge.addEventListener('change', () => { jh.f.leadAge = fLeadAge.value; redrawLeads(); });
 const fLeadOrigin = document.getElementById('f-leadorigin');
 if (fLeadOrigin) fLeadOrigin.addEventListener('change', () => { jh.f.leadOrigin = fLeadOrigin.value; redrawLeads(); });
 const fLead = document.getElementById('f-leadview');
@@ -33,6 +35,7 @@ const leadSortVal = {
   found_label: (r) => String(r.found || ''),
   score: (r) => (typeof r.score === 'number' ? r.score : null),
   salary: (r) => salaryTop(r.salary),
+  age_days: (r) => (typeof r.age_days === 'number' ? r.age_days : null),
   link: (r) => String(r.source || '').toLowerCase()
 };
 const leadSorted = (rows) => {
@@ -52,9 +55,10 @@ const leadSorted = (rows) => {
     return a.i - b.i;
   }).map((x) => x.r);
 };
-const leadSortNames = { found_label: 'Added to the board', company: 'Company', title: 'Job', origin: 'From', salary: 'Salary', location: 'Location', link: 'Link', status: 'Status', score: 'Score', note: 'Notes' };
+const leadSortNames = { found_label: 'Added to the board', age_days: 'Age', company: 'Company', title: 'Job', origin: 'From', salary: 'Salary', location: 'Location', link: 'Link', status: 'Status', score: 'Score', note: 'Notes' };
 const leadFirstDir = (f) => ((f === 'score' || f === 'found_label' || f === 'salary') ? 'desc' : 'asc');
 const leadSortWords = (f, dir) => {
+  if (f === 'age_days') return dir === 'asc' ? 'newest first' : 'oldest first';
   if (f === 'score' || f === 'salary') return dir === 'desc' ? 'highest first' : 'lowest first';
   if (f === 'found_label') return dir === 'desc' ? 'newest first' : 'oldest first';
   return dir === 'asc' ? 'A to Z' : 'Z to A';
@@ -220,7 +224,16 @@ dash.draw('leadOriginSelect', (sel) => {
   sel.value = jh.f.leadOrigin || '';
 });
 
-const redrawLeads = () => { jh.pageReset('tbl-leads'); ['leadViewSelect', 'leadStatusSelect', 'leadOriginSelect', 'leadsBody', 'leadsEmpty'].forEach((n) => dash.draw(n)); };
+dash.draw('leadAgeSelect', (sel) => {
+  const rows = jh.okRows('laneleads');
+  if (!rows) return;
+  const staged = leadStage(rows);
+  const on = [['fresh', 'Fresh, 21 days or less'], ['aging', 'Aging, 22 to 45 days'], ['stale', 'Stale, over 45 days']];
+  sel.replaceChildren(new Option('All ages (' + staged.length + ')', ''), ...on.map((n) => new Option(n[1] + ' (' + staged.filter((r) => r.age_group === n[0]).length + ')', n[0])));
+  sel.value = jh.f.leadAge || '';
+});
+
+const redrawLeads = () => { jh.pageReset('tbl-leads'); ['leadViewSelect', 'leadStatusSelect', 'leadOriginSelect', 'leadAgeSelect', 'leadsBody', 'leadsEmpty'].forEach((n) => dash.draw(n)); };
 
 const openLeads = document.getElementById('open-leads');
 if (openLeads) openLeads.addEventListener('click', () => { const b = document.querySelector('.jh-tab[data-tab="leads"]'); if (b) b.click(); });
@@ -271,6 +284,7 @@ dash.draw('leadsBody', (el) => {
   const tr = d3.select(el).selectAll('tr').data(pg.rows, (r) => r.id).join('tr').attr('data-key', (r) => r.id).order();
   const cols = [
     { f: 'found_label', cls: (v, r) => (r.is_new ? 'jh-ok' : null), widget: (td, r) => { td.textContent = addedLabel(r); } },
+    { f: 'age_days', cls: (v, r) => (r.age_group === 'stale' ? 'jh-bad' : (r.age_group === 'aging' ? 'jh-warn' : null)), widget: (td, r) => { td.textContent = r.age_label || 'unknown'; } },
     { f: 'company' }, { f: 'title' },
     { f: 'origin', cls: (v, r) => (r.origin_group === 'nightly' ? 'jh-ok' : null), widget: (td, r) => {
       td.replaceChildren();
