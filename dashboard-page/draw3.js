@@ -31,7 +31,15 @@ const salaryTop = (s) => {
   }).filter((x) => x >= 1000);
   return nums.length ? Math.max.apply(null, nums) : null;
 };
+const riskCell = (td, r) => {
+  td.replaceChildren();
+  td.textContent = r.risk || 'Not checked';
+  td.title = r.risk_why || '';
+  td.className = r.risk === 'High' ? 'jh-bad' : (r.risk === 'Medium' ? 'jh-warn' : '');
+  if (r.risk_referral) { const d = document.createElement('div'); d.className = 'jh-help'; d.textContent = 'referral advised'; td.appendChild(d); }
+};
 const leadSortVal = {
+  risk: (r) => (typeof r.risk_rank === 'number' && r.risk_rank < 4 ? r.risk_rank : null),
   found_label: (r) => String(r.found || ''),
   score: (r) => (typeof r.score === 'number' ? r.score : null),
   salary: (r) => salaryTop(r.salary),
@@ -55,10 +63,11 @@ const leadSorted = (rows) => {
     return a.i - b.i;
   }).map((x) => x.r);
 };
-const leadSortNames = { found_label: 'Added to the board', age_days: 'Age', company: 'Company', title: 'Job', origin: 'From', salary: 'Salary', location: 'Location', link: 'Link', status: 'Status', score: 'Score', note: 'Notes' };
+const leadSortNames = { found_label: 'Added to the board', age_days: 'Age', company: 'Company', title: 'Job', origin: 'From', salary: 'Salary', location: 'Location', link: 'Link', status: 'Status', score: 'Score', risk: 'Screen risk', note: 'Notes' };
 const leadFirstDir = (f) => ((f === 'score' || f === 'found_label' || f === 'salary') ? 'desc' : 'asc');
 const leadSortWords = (f, dir) => {
   if (f === 'age_days') return dir === 'asc' ? 'newest first' : 'oldest first';
+  if (f === 'risk') return dir === 'asc' ? 'highest risk first' : 'lowest risk first';
   if (f === 'score' || f === 'salary') return dir === 'desc' ? 'highest first' : 'lowest first';
   if (f === 'found_label') return dir === 'desc' ? 'newest first' : 'oldest first';
   return dir === 'asc' ? 'A to Z' : 'Z to A';
@@ -266,7 +275,7 @@ dash.draw('newLeadsBody', (el) => {
   if (!rows) { el.replaceChildren(); return; }
   const pg = jh.paged(el, rows, 25);
   const tr = d3.select(el).selectAll('tr').data(pg.rows, (r) => r.id).join('tr').attr('data-key', (r) => r.id);
-  const cols = [{ f: 'score' }, { f: 'company' }, { f: 'title' }, { f: 'salary' }, { f: 'location' }, { f: 'link', widget: leadLink }, { f: 'note', cls: () => 'jh-long' }];
+  const cols = [{ f: 'score' }, { f: 'risk', widget: riskCell }, { f: 'company' }, { f: 'title' }, { f: 'salary' }, { f: 'location' }, { f: 'link', widget: leadLink }, { f: 'note', cls: () => 'jh-long' }];
   tr.selectAll('td').data((r) => cols.map((c) => ({ c: c, r: r }))).join('td')
     .attr('class', (d) => (d.c.cls ? d.c.cls(d.r[d.c.f], d.r) : null))
     .each(function (d) {
@@ -319,6 +328,7 @@ dash.draw('leadsBody', (el) => {
       d3.select(td).selectAll('div.jh-help').data(r.status_manual ? [r] : []).join('div').attr('class', 'jh-help').text('set by you');
     } },
     { f: 'score' },
+    { f: 'risk', widget: riskCell },
     { f: 'note', cls: () => 'jh-long' }
   ];
   tr.selectAll('td').data((r) => cols.map((c) => ({ c: c, r: r }))).join('td')

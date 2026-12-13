@@ -484,10 +484,14 @@ dash.calc('newleadsmeta', {
 dash.calc('laneleads', {
   title: 'Job leads for this lane',
   description: 'Roles found by search in your target area or remote, for the lane being viewed, newest first and best score first within a day. Leads from the latest nightly scan are marked NEW. Each lead shows the date it was added, and its status is taken from your tracker when the same job was reviewed there, so a job you applied for always shows as applied. Nothing from the other lane is shown.',
-  inputs: ['leads', 'judged', 'newleadsmeta', 'jobs', 'leadstatus'],
-  fn: (leads, judged, meta, jobs, leadstatus) => {
+  inputs: ['leads', 'judged', 'newleadsmeta', 'jobs', 'leadstatus', 'screen'],
+  fn: (leads, judged, meta, jobs, leadstatus, screen) => {
     const latest = (meta[0] || {}).latest;
     const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const nrm2 = (s) => norm(String(s || '').replace(/&/g, ' and '));
+    const startsW = (a, b) => !!a && !!b && (a === b || a.indexOf(b + ' ') === 0 || b.indexOf(a + ' ') === 0);
+    const capR = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '');
+    const screenFor = (x) => screen.find((q) => startsW(nrm2(q.company), nrm2(x.company)) && nrm2(q.title) === nrm2(x.title)) || screen.find((q) => startsW(nrm2(q.company), nrm2(x.company)) && startsW(nrm2(q.title), nrm2(x.title))) || null;
     const urlKey = (u) => String(u || '').split('?')[0].replace(/\/+$/, '').toLowerCase();
     const appliedSet = ['Applied', 'Interviewing', 'Offer', 'Rejected', 'Withdrawn'];
     const passedSet = ['Passed', 'Closed'];
@@ -511,7 +515,10 @@ dash.calc('laneleads', {
         const group = appliedSet.includes(status) ? 'applied' : (passedSet.includes(status) ? 'passed' : 'todo');
         const og = x.origin === 'Nightly scan' ? 'nightly' : (x.origin === 'You provided' ? 'you' : 'search');
         const ol = og === 'nightly' ? 'Nightly scan' : (og === 'you' ? 'You sent or pasted it' : 'Earlier search');
-        return Object.assign({}, x, { status: status, status_manual: !!man, lead_group: group, origin_group: og, origin_label: ol });
+        const sc = screenFor(x);
+        const risk = sc ? capR(sc.overall) : 'Not checked';
+        const riskWhy = sc ? [].concat(sc.reasons || []).join(' | ') : 'No screen-risk check has been run for this lead yet.';
+        return Object.assign({}, x, { status: status, status_manual: !!man, lead_group: group, origin_group: og, origin_label: ol, risk: risk, risk_rank: sc ? ({ high: 0, medium: 1, low: 2 }[sc.overall] === undefined ? 3 : { high: 0, medium: 1, low: 2 }[sc.overall]) : 4, risk_why: riskWhy, risk_referral: !!(sc && sc.referral) });
       })
       .map((x) => Object.assign({}, x, { is_new: !!latest && String(x.found) === latest, found_label: (latest && String(x.found) === latest ? 'NEW ' : '') + (x.found || '') }, ageOf(x)))
       .sort((a, b) => String(b.found || '').localeCompare(String(a.found || '')) || (typeof b.score === 'number' ? b.score : -1) - (typeof a.score === 'number' ? a.score : -1) || a.order - b.order);
