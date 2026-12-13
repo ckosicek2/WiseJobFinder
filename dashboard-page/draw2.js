@@ -225,6 +225,41 @@ dash.draw('themeSelect', (sel) => {
   sel.onchange = () => { jh.f.theme = sel.value; dash.draw('learningCards'); };
 });
 
+dash.draw('tailorBox', (el) => {
+  const prefs = jh.okRows('prefs');
+  if (!prefs) return;
+  const row = prefs.find((x) => x.id === 'tailor');
+  const cur = row && row.min_score !== null && row.min_score !== undefined && Number.isFinite(Number(row.min_score)) ? Number(row.min_score) : 70;
+  let inp = el.querySelector('input');
+  if (!inp) {
+    el.replaceChildren();
+    const lab = document.createElement('label');
+    lab.className = 'jh-field';
+    lab.appendChild(document.createTextNode('Minimum score for a tailored resume '));
+    inp = document.createElement('input');
+    inp.type = 'number';
+    inp.min = '0';
+    inp.max = '100';
+    inp.step = '1';
+    inp.className = 'jh-in jh-num';
+    inp.setAttribute('aria-label', 'Minimum score for a tailored resume');
+    lab.appendChild(inp);
+    const help = document.createElement('p');
+    help.className = 'jh-help';
+    help.textContent = 'Every night, each new lead that scores at least this gets a tailored resume built and saved in tailored/best, up to the nightly limit in your config. Set it to 0 to turn this off. A change is picked up by the next nightly run.';
+    el.appendChild(lab);
+    el.appendChild(help);
+    inp.addEventListener('change', () => {
+      let v = Math.round(Number(inp.value));
+      if (!Number.isFinite(v)) v = 70;
+      v = Math.min(100, Math.max(0, v));
+      inp.value = String(v);
+      jh.save('prefs', 'tailor', { min_score: v });
+    });
+  }
+  if (document.activeElement !== inp) inp.value = String(cur);
+});
+
 dash.draw('learningCards', (el) => {
   const rows = jh.okRows('learnings');
   if (!rows) { el.textContent = '—'; return; }

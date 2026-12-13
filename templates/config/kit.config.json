@@ -20,6 +20,8 @@
     "salary_rule": "Drop a posting if the top of its stated pay range is at or below salary_floor. Keep postings that show no pay. Never guess a salary.",
     "window_days": 3,
     "max_new_per_night": 15,
+    "tailor_min_score": 70,
+    "tailor_max_per_night": 5,
     "leadership_queries": [],
     "ic_queries": [],
     "use_ladders": false,
