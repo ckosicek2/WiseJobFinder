@@ -1,0 +1,4 @@
+{
+  "note": "What happened after each application, so match scores and screen risk can be checked against real outcomes. stage: No reply | Rejected | Recruiter screen | Interview | Final round | Offer. response_on is the day the company first replied, blank if unknown or no reply. referral: yes | no | unknown. Written by tools/log-outcome.ps1.",
+  "outcomes": []
+}

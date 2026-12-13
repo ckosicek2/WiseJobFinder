@@ -198,6 +198,24 @@ Save-Rows 'learnings' @((Read-RootJson 'dashboard/learnings.json').learnings)
 Save-Rows 'lanes' @((Read-RootJson 'dashboard/lanes.json').lanes)
 Save-Rows 'leads' @((Read-RootJson 'dashboard/leads.json').leads)
 if (Test-RootPath 'dashboard/applied.json') { Save-Rows 'applied' @((Read-RootJson 'dashboard/applied.json').applied) } else { Save-Rows 'applied' @() }
+# Screen risk (extra data, never part of a score) and what happened after each application.
+$screenRows = @()
+if (Test-RootPath 'reports/screen') {
+    foreach ($sf in @(Get-ChildItem -LiteralPath (Join-Path $Root 'reports/screen') -Filter '*.screen.json')) {
+        $sj = Get-Content -LiteralPath $sf.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
+        $narrowN = @(@($sj.narrow_passes) | Where-Object { $_ -and "$($_.margin)" -ne 'clear' }).Count
+        $screenRows += [pscustomobject][ordered]@{
+            id = "$($sj.slug)"; company = "$($sj.company)"; title = "$($sj.title)"; lane = "$($sj.lane)"; score = $sj.score
+            overall = "$($sj.overall)"; confidence = "$($sj.confidence)"
+            level_posting = "$($sj.level.posting)"; level_direction = "$($sj.level.direction)"; level_gap = "$($sj.level.gap)"
+            title_match = "$($sj.title_family.match)"; domain_match = "$($sj.domain.match)"
+            narrow = $narrowN; referral = [bool]$sj.referral_advised
+            reasons = ((@($sj.reasons) | ForEach-Object { "$_" }) -join ' | ')
+        }
+    }
+}
+Save-Rows 'screen' $screenRows
+if (Test-RootPath 'dashboard/outcomes.json') { Save-Rows 'outcomes' @((Read-RootJson 'dashboard/outcomes.json').outcomes) } else { Save-Rows 'outcomes' @() }
 $scoreOf = @{}
 foreach ($rv in $reviews) { $scoreOf[$rv.id] = $rv.score }
 $resRows = @()

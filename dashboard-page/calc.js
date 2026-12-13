@@ -364,6 +364,32 @@ dash.calc('scoreshare', {
   }
 });
 
+dash.calc('screenview', {
+  title: 'Screen risk and outcome per job',
+  description: 'For each job in the lane being viewed that has a screen-risk check: how likely a fast first screen is to reject it (title and level gap, title words, domain, narrow passes), beside the match score and what actually happened after you applied. Extra data only: it never changes a score.',
+  inputs: ['screen', 'outcomes', 'judged'],
+  fn: (screen, outcomes, judged) => {
+    const lane = (judged[0] || {}).lane;
+    const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const dayN = (d) => { const p = String(d).split('-').map(Number); return Date.UTC(p[0], p[1] - 1, p[2]); };
+    const rank = { high: 0, medium: 1, low: 2 };
+    const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '');
+    return screen.filter((s) => s.lane === lane).map((s) => {
+      const o = outcomes.find((x) => norm(x.company) === norm(s.company) && (norm(x.title) === norm(s.title) || norm(x.title).indexOf(norm(s.title)) === 0 || norm(s.title).indexOf(norm(x.title)) === 0)) || null;
+      let days = '';
+      if (o && o.response_on && o.applied_on) days = String(Math.round((dayN(o.response_on) - dayN(o.applied_on)) / 86400000)) + ' days';
+      return {
+        id: s.id, company: s.company, title: s.title, score: s.score,
+        overall: cap(s.overall), overall_rank: rank[s.overall] === undefined ? 3 : rank[s.overall], confidence: s.confidence,
+        level_label: s.level_posting + ' (' + s.level_direction + ', ' + s.level_gap + ' gap)',
+        title_match: cap(s.title_match), domain_match: cap(s.domain_match), narrow: s.narrow,
+        referral_label: s.referral ? 'Yes' : 'No',
+        stage: o ? o.stage : 'Not applied', days_label: days, reasons: s.reasons
+      };
+    }).sort((a, b) => b.score - a.score);
+  }
+});
+
 dash.calc('appliedweek', {
   title: 'Applications in total and in the last 7 days',
   description: 'Jobs in the lane being viewed that you applied for (Applied or any later status), and how many of them were applied for in the last 7 days. A job with no recorded day counts in the total only.',
