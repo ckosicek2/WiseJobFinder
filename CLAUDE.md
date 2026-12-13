@@ -56,6 +56,7 @@ powershell -NoProfile -File tools/dashboard-sync.ps1      # re-export dashboard 
 
 - Never credit or advise adding a skill, credential, metric or employer the resume does not show. Unconfirmed items are questions to the candidate (ADD-IF-TRUE), not edits.
 - Every tailored resume that is built gets re-evaluated: score it as a draft (`-NoLog`) on its own text and report that score, in `/review-resume` and in the nightly scan alike. An IC build is already scored when it is built. Say plainly when the tailored score is lower than the original.
+- Screen risk (`resume-screen-risk`, `reports/screen/<slug>.screen.json`, checked by `tools/check-screen-risk.ps1`) and outcomes (`dashboard/outcomes.json`, written by `tools/log-outcome.ps1`) are extra data for the dashboard's Jobs tab. They never change, adjust or restate a score. The screen-risk agent judges the title and level gap, title words, domain and narrow passes from facts only, and never considers age.
 - Never compute or state a score by hand. The number comes from `score-review.ps1`.
 - Lens agents must not exceed Sonnet at medium effort. Do not raise them without being asked.
 - No agent considers, infers or comments on age or any other protected characteristic.

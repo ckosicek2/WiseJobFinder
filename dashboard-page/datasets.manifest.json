@@ -348,6 +348,44 @@
           "path": "data/users/me/jobhunt/prefs"
         }
       }
+    },
+    {
+      "id": "screen",
+      "data": {
+        "title": "Screen risk per job",
+        "description": "How likely each posting is to screen you out at the recruiter or applicant-system stage, from the title and level gap, title words, domain and narrow passes. Extra data: it never changes a score.",
+        "schedule": "Rebuilt by Claude when a screen-risk check is run.",
+        "staleAfterHours": 720,
+        "source": {
+          "kind": "file",
+          "format": "json",
+          "name": "screen.json",
+          "url": "<filled in by the skill after upload_asset>"
+        },
+        "updated": {
+          "at": "<UTC now>",
+          "by": "Claude"
+        }
+      }
+    },
+    {
+      "id": "outcomes",
+      "data": {
+        "title": "What happened after each application",
+        "description": "Reply, recruiter screen, interview or rejection for every job you applied for, with the day of the reply and whether you had a referral, so scores and screen risk can be checked against real outcomes.",
+        "schedule": "Updated whenever you tell Claude what happened.",
+        "staleAfterHours": 720,
+        "source": {
+          "kind": "file",
+          "format": "json",
+          "name": "outcomes.json",
+          "url": "<filled in by the skill after upload_asset>"
+        },
+        "updated": {
+          "at": "<UTC now>",
+          "by": "Claude"
+        }
+      }
     }
   ]
 }
