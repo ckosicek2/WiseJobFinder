@@ -201,6 +201,15 @@ if ($SetStatus) {
             $apOut = [ordered]@{ note = 'Day each job was applied for. applied_on is blank when the day is unknown. Written by tools/log-review.ps1 when a status becomes Applied.'; applied = @($apList) }
             [System.IO.File]::WriteAllText($apPath, (ConvertTo-Json -InputObject $apOut -Depth 4), (New-Object System.Text.UTF8Encoding($false)))
             Write-Host "Recorded applied day $apDay"
+            # Start an outcome row so what happens next (reply, screen, interview, rejection) can be logged with tools/log-outcome.ps1.
+            $ocPath = Join-Path $Root 'dashboard/outcomes.json'
+            if (Test-Path -LiteralPath $ocPath) {
+                $ocObj = Get-Content -LiteralPath $ocPath -Raw -Encoding UTF8 | ConvertFrom-Json
+                $ocList = @($ocObj.outcomes)
+                $ocList += [pscustomobject]@{ company = [string]$hits[0].company; title = [string]$hits[0].title; applied_on = $apDay; stage = 'No reply'; response_on = ''; referral = 'unknown'; note = '' }
+                $ocObj.outcomes = $ocList
+                [System.IO.File]::WriteAllText($ocPath, (ConvertTo-Json -InputObject $ocObj -Depth 6), (New-Object System.Text.UTF8Encoding($false)))
+            }
         }
     }
 }

@@ -74,6 +74,31 @@ dash.draw('jobMatrixBody', (el) => {
   fillBody(el, rows, cols, 'id');
 });
 
+dash.draw('screenBody', (el) => {
+  const rows = jh.okRows('screenview');
+  if (!rows) { el.replaceChildren(); return; }
+  const risk = (v) => (v === 'High' ? 'jh-bad' : (v === 'Medium' ? 'jh-warn' : (v === 'Low' ? 'jh-ok' : null)));
+  const fit = (v) => (v === 'Weak' ? 'jh-bad' : (v === 'Partial' ? 'jh-warn' : (v === 'Strong' ? 'jh-ok' : null)));
+  fillBody(el, rows, [
+    { f: 'company' },
+    { f: 'title' },
+    { f: 'score' },
+    { f: 'overall', cls: risk, widget: (td, r) => { td.textContent = r.overall; td.title = r.reasons; } },
+    { f: 'level_label' },
+    { f: 'title_match', cls: fit },
+    { f: 'domain_match', cls: fit },
+    { f: 'narrow' },
+    { f: 'referral_label' },
+    { f: 'stage' },
+    { f: 'days_label' }
+  ], 'id');
+});
+
+dash.draw('screenEmpty', (el) => {
+  const rows = jh.okRows('screenview');
+  el.textContent = rows && !rows.length ? 'No job in this lane has a screen-risk check yet.' : '';
+});
+
 dash.draw('jobsBody', (el) => {
   const rows = jh.okRows('jobscores');
   if (!rows) { el.replaceChildren(); return; }
