@@ -340,3 +340,60 @@ dash.draw('leadsBody', (el) => {
     });
   pg.done();
 });
+
+// Hide pay (demo mode), for showing the dashboard to someone else. Starts OFF (pay shown); the button under the title turns it on and off.
+// It masks pay on the screen only: the Salary columns, the Average pay range tile, the Offers money columns and any dollar amount in lead
+// notes. The numbers are still in the page's data. Remove this block to take the feature out.
+(function () {
+  const root = document.querySelector('.jh');
+  if (!root) return;
+  jh.hidePay = false;
+  const PAY_FIELDS = ['salary', 'base_label', 'bonus_label', 'sign_on_label', 'first_year_label', 'range_label', 'equity_note'];
+  const SCOPES = ['#leads', '#panel-newleads', '#panel-offers', '#panel-lane', '#jh-take'];
+  const dash2 = String.fromCharCode(8211) + String.fromCharCode(8212);
+  const MONEY = new RegExp('\\$\\s?\\d[\\d,]*(?:\\.\\d+)?(?:\\s?[kKmM]{1,2}\\b)?(?:\\s?(?:-|to|and|[' + dash2 + '])\\s?\\$?\\s?\\d[\\d,]*(?:\\.\\d+)?(?:\\s?[kKmM]{1,2}\\b)?)?', 'g');
+  const MASK = '[pay hidden]';
+  const saved = new Map();
+  let queued = false;
+  const maskCell = (td) => {
+    if (td.textContent === MASK) return;
+    td.dataset.payOrig = td.textContent;
+    td.textContent = MASK;
+  };
+  const apply = () => {
+    queued = false;
+    if (!jh.hidePay) return;
+    root.querySelectorAll('table').forEach((t) => {
+      const idx = [];
+      Array.from(t.querySelectorAll('thead th')).forEach((h, i) => { if (PAY_FIELDS.indexOf(h.dataset.field) >= 0) idx.push(i); });
+      if (!idx.length) return;
+      t.querySelectorAll('tbody tr').forEach((tr) => { idx.forEach((i) => { if (tr.children[i]) maskCell(tr.children[i]); }); });
+    });
+    root.querySelectorAll('[data-field="pay_label"]').forEach(maskCell);
+    saved.forEach((v, n) => { if (!n.isConnected) saved.delete(n); });
+    SCOPES.forEach((sel) => {
+      root.querySelectorAll(sel).forEach((scope) => {
+        const w = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT, null);
+        const hits = [];
+        while (w.nextNode()) {
+          const n = w.currentNode;
+          const p = n.parentNode;
+          if (p && /^(SCRIPT|STYLE|TEXTAREA)$/.test(p.nodeName)) continue;
+          MONEY.lastIndex = 0;
+          if (MONEY.test(n.nodeValue)) hits.push(n);
+        }
+        hits.forEach((n) => { saved.set(n, n.nodeValue); MONEY.lastIndex = 0; n.nodeValue = n.nodeValue.replace(MONEY, MASK); });
+      });
+    });
+  };
+  const reveal = () => {
+    saved.forEach((v, n) => { if (n.isConnected) n.nodeValue = v; });
+    saved.clear();
+    root.querySelectorAll('[data-pay-orig]').forEach((td) => { td.textContent = td.dataset.payOrig; delete td.dataset.payOrig; });
+  };
+  const schedule = () => { if (jh.hidePay && !queued) { queued = true; requestAnimationFrame(apply); } };
+  dash.draw('payToggleLabel', (el) => { el.textContent = jh.hidePay ? 'Pay is hidden. Click to show it' : 'Hide pay'; });
+  const btn = document.getElementById('jh-hidepay');
+  if (btn) btn.addEventListener('click', () => { jh.hidePay = !jh.hidePay; if (jh.hidePay) apply(); else reveal(); dash.draw('payToggleLabel'); });
+  new MutationObserver(schedule).observe(root, { childList: true, subtree: true, characterData: true });
+})();
