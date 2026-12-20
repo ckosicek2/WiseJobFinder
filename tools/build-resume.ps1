@@ -253,6 +253,15 @@ try {
                 $hchanged = $true
                 $warnings += "header of block $($blk.id): '$($hf.from)' shown as '$($hf.to)' (a fact you stated; your resume file is unchanged)"
             }
+            # Title descriptors for this plan only (plan role_headers: block, from, to). The official title text stays in the header;
+            # the descriptor is added beside it. Never use this to replace a title with one the employer did not give.
+            foreach ($rh in @($planObj.role_headers | Where-Object { $_ -and "$($_.block)" -eq "$($blk.id)" })) {
+                if (-not $hxml.Contains("$($rh.from)")) { throw "role_headers: '$($rh.from)' was not found as one piece of text in the $($blk.id) header (it may be split across runs)." }
+                if (-not "$($rh.to)".Contains("$($rh.from)")) { throw "role_headers: the new text for the $($blk.id) header must keep the existing text '$($rh.from)'; add a descriptor, do not replace it." }
+                $hxml = $hxml.Replace("$($rh.from)", (Esc "$($rh.to)"))
+                $hchanged = $true
+                $warnings += "header of block $($blk.id): '$($rh.from)' shown as '$($rh.to)' (a descriptor added beside your official title; confirm it describes the work)"
+            }
             if ($hchanged) { $reps += [pscustomobject]@{ Index = $info[$hs[0]].Index; Length = $info[$hs[0]].Length; Text = $hxml } }
         }
         $first = $hs[0] + 1
@@ -323,7 +332,9 @@ try {
                 } else { $sruns += '<w:r><w:t xml:space="preserve">' + (Esc $sb1) + '</w:t></w:r>' }
                 $sumXml += '<w:p>' + $bpPr + $sruns + '</w:p>'
             }
-            if ($techText) { $sumXml += $head.Groups[1].Value + $head.Groups[2].Value + '<w:r><w:rPr><w:b/><w:bCs/></w:rPr><w:t xml:space="preserve">Technologies: </w:t></w:r><w:r><w:t xml:space="preserve">' + (Esc $techText) + '</w:t></w:r></w:p>' }
+            $techLabel = "$($planObj.technologies_label)".Trim()
+            if (-not $techLabel) { $techLabel = 'Technologies' }
+            if ($techText) { $sumXml += $head.Groups[1].Value + $head.Groups[2].Value + '<w:r><w:rPr><w:b/><w:bCs/></w:rPr><w:t xml:space="preserve">' + (Esc ($techLabel + ': ')) + '</w:t></w:r><w:r><w:t xml:space="preserve">' + (Esc $techText) + '</w:t></w:r></w:p>' }
             $reps += [pscustomobject]@{ Index = $info[$si].Index; Length = $info[$si].Length; Text = $sumXml }
             $warnings += "summary shown as a headline, $($sumBullets.Count) bullets and a technologies line"
         } else {

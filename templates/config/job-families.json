@@ -1,0 +1,117 @@
+{
+  "_about": "Job types (families). Each posting gets one: it decides which master resume a tailored build starts from, and /positioning-check uses the same types to show which kind of job your resume reads as and where the same true experience screens best. tools/classify-family.ps1 labels a posting from its title (rules tried in title_priority order, first match wins) and the density of each type's terms in the text; the resume-lane-classifier agent may overrule it on meaning; your own instruction overrules both. lane is a hint (leadership or ic). master_plan and master_file are empty until you build a master resume for that type: set them after /positioning-check recommends a type and you build its master (see docs/JOB_TYPES_AND_POSITIONING.md). Add, rename or remove types freely; keep title_priority in step and run tools/test-job-families.ps1 after any change.",
+  "title_priority": ["customer-success", "engineering-management", "platform", "pmo", "agile", "ai", "data", "product", "program", "change", "operations"],
+  "default_family": "program",
+  "families": {
+    "pmo": {
+      "label": "PMO, portfolio and process excellence",
+      "lane": "leadership",
+      "master": "",
+      "master_plan": "",
+      "master_file": "",
+      "title_rx": "\\bE?PMO\\b|management office|portfolio|process excellence|operational excellence|operating excellence|continuous improvement|ways of working|standardi[sz]ation|governance|value reali[sz]ation|strategic initiatives|transformation office|enterprise program",
+      "terms": ["PMO", "portfolio management", "portfolio governance", "project management office", "intake", "prioritization", "governance", "operating rhythm", "ways of working", "standardization", "process excellence", "operational excellence", "continuous improvement", "methodology", "PPM", "capacity planning", "value realization", "benefits realization", "project portfolio", "executive reporting", "process improvement", "Lean Six Sigma", "best practices"],
+      "search_queries": ["director enterprise program management office", "head of portfolio management", "director process excellence", "director continuous improvement", "head of transformation office", "director ways of working"]
+    },
+    "program": {
+      "label": "Program, project and technical program management",
+      "lane": "leadership",
+      "master": "",
+      "master_plan": "",
+      "master_file": "",
+      "title_rx": "technical program|\\bTPM\\b|program manag|program director|director,? (of )?programs?|head of programs?|\\bprograms?\\b|project manag|\\bprojects?\\b|delivery|engineering (strategy|operations|excellence)|release management|execution",
+      "terms": ["program management", "technical program", "TPM", "project management", "roadmap", "delivery", "launch", "milestones", "dependencies", "release", "engineering teams", "SDLC", "execution", "cross-functional", "risk management", "program plan", "schedule", "scope"],
+      "search_queries": ["director technical program management", "senior program manager", "program director", "director delivery", "head of program management", "senior project manager"]
+    },
+    "change": {
+      "label": "Change, transformation and organizational effectiveness",
+      "lane": "leadership",
+      "master": "",
+      "master_plan": "",
+      "master_file": "",
+      "title_rx": "change|transformation|organi[sz]ation|org design|effectiveness|workforce|\\bpeople\\b|talent|culture|operating model|\\bHR\\b|human resources",
+      "terms": ["change management", "organizational change", "transformation", "organizational design", "organization design", "operating model", "culture", "adoption", "stakeholder engagement", "workforce", "communications", "Prosci", "ADKAR", "Kotter", "organizational effectiveness", "change impact", "training", "reskilling"],
+      "search_queries": ["director change management", "head of transformation", "director organizational effectiveness", "director operating model", "director organization design", "vice president transformation"]
+    },
+    "ai": {
+      "label": "AI enablement and adoption",
+      "lane": "leadership",
+      "master": "",
+      "master_plan": "",
+      "master_file": "",
+      "title_rx": "\\bAI\\b|artificial intelligence|GenAI|generative|machine learning|\\bML\\b|intelligent automation|automation",
+      "terms": ["AI", "generative AI", "GenAI", "LLM", "agents", "agentic", "AI adoption", "AI enablement", "machine learning", "copilot", "prompt", "automation", "AI literacy", "AI governance", "responsible AI"],
+      "search_queries": ["director AI enablement", "head of AI adoption", "director AI transformation", "AI program lead", "director generative AI", "head of AI strategy"]
+    },
+    "agile": {
+      "label": "Agile and scaled agile",
+      "lane": "leadership",
+      "master": "",
+      "master_plan": "",
+      "master_file": "",
+      "title_rx": "\\bagile\\b|scrum|release train|\\bRTE\\b|\\bSAFe\\b|agile coach|lean portfolio|\\bLACE\\b|kanban",
+      "terms": ["agile", "Scrum", "SAFe", "release train", "Kanban", "agile coach", "PI planning", "LACE", "agile transformation", "lean portfolio", "Scrum Master", "iteration"],
+      "search_queries": ["agile transformation director", "release train engineer", "enterprise agile coach", "head of enterprise agility", "director agile delivery", "scrum master senior"]
+    },
+    "product": {
+      "label": "Product management and product operations",
+      "lane": "leadership",
+      "master": "",
+      "master_plan": "",
+      "master_file": "",
+      "title_rx": "\\bproduct\\b|\\bCPO\\b",
+      "terms": ["product management", "product strategy", "roadmap", "product discovery", "customer research", "requirements", "product owner", "backlog", "go-to-market", "product launch", "product operations", "experimentation", "metrics", "user experience"],
+      "search_queries": ["senior product manager", "director product management", "head of product operations", "group product manager", "principal product manager"]
+    },
+    "operations": {
+      "label": "Business and strategy operations, chief of staff",
+      "lane": "leadership",
+      "master": "",
+      "master_plan": "",
+      "master_file": "",
+      "title_rx": "operations|chief of staff|\\bbizops\\b|\\bCOO\\b|strategy (and|&) operations|business management|operating",
+      "terms": ["business operations", "strategy and operations", "chief of staff", "operating cadence", "planning", "OKRs", "budget", "forecasting", "executive communications", "board materials", "cross-functional", "operating plan", "KPIs", "business reviews"],
+      "search_queries": ["chief of staff", "director business operations", "director strategy and operations", "head of bizops", "senior manager strategy operations"]
+    },
+    "data": {
+      "label": "Data, analytics and business intelligence leadership",
+      "lane": "leadership",
+      "master": "",
+      "master_plan": "",
+      "master_file": "",
+      "title_rx": "\\bdata\\b|analytics|business intelligence|\\bBI\\b|insights|data science|reporting",
+      "terms": ["data", "analytics", "business intelligence", "BI", "dashboards", "data governance", "SQL", "data quality", "data platform", "reporting", "insights", "Tableau", "Power BI", "data strategy"],
+      "search_queries": ["director data and analytics", "head of business intelligence", "director analytics", "head of data governance", "director reporting and insights"]
+    },
+    "engineering-management": {
+      "label": "Engineering management",
+      "lane": "leadership",
+      "master": "",
+      "master_plan": "",
+      "master_file": "",
+      "title_rx": "engineering manager|(director|head|vp|vice president|svp),? (of )?(software )?engineering|manager,? (software )?engineering|\\bCTO\\b",
+      "terms": ["engineering teams", "software development", "architecture", "hiring", "code quality", "system design", "on-call", "reliability", "technical roadmap", "engineering culture", "SDLC", "delivery", "mentoring engineers"],
+      "search_queries": ["engineering manager", "director of engineering", "senior engineering manager", "head of engineering", "vice president engineering"]
+    },
+    "customer-success": {
+      "label": "Customer success, implementation and professional services",
+      "lane": "leadership",
+      "master": "",
+      "master_plan": "",
+      "master_file": "",
+      "title_rx": "customer success|customer experience|client success|implementation|onboarding|professional services|account management|solutions consult|customer outcomes",
+      "terms": ["customer success", "customer outcomes", "adoption", "renewal", "retention", "churn", "implementation", "onboarding", "client-facing", "account management", "expansion", "customer health", "professional services", "SaaS"],
+      "search_queries": ["director customer success", "head of implementation", "director professional services", "customer success manager senior", "director customer onboarding"]
+    },
+    "platform": {
+      "label": "Hands-on platform, systems and tooling (IC lane)",
+      "lane": "ic",
+      "master": "",
+      "master_plan": "",
+      "master_file": "",
+      "title_rx": "(?<!train )\\bengineer\\b|administrator|\\badmin\\b|developer|architect",
+      "terms": ["administrator", "configuration", "scripting", "API", "APIs", "integrations", "Python", "REST", "cloud", "migration", "permissions", "workflows", "automation rules", "SSO"],
+      "search_queries": ["platform administrator senior", "systems engineer collaboration tools", "solutions architect", "integration engineer", "platform engineer"]
+    }
+  }
+}

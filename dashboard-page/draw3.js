@@ -4,11 +4,13 @@ const splitComma = (s) => String(s || '').split(',').map((x) => x.trim()).filter
 const isNotQualified = (r) => typeof r.score === 'number' && r.score < 40;
 if (jh.f && jh.f.leadStatus === undefined) jh.f.leadStatus = 'todo';
 const leadStage = (rows) => rows.filter((r) => (jh.f.leadView === 'notq') === isNotQualified(r));
-const leadView = (rows) => leadStage(rows).filter((r) => (!jh.f.leadStatus || r.lead_group === jh.f.leadStatus) && (!jh.f.leadOrigin || r.origin_group === jh.f.leadOrigin) && (!jh.f.leadAge || r.age_group === jh.f.leadAge));
+const leadView = (rows) => leadStage(rows).filter((r) => (!jh.f.leadStatus || r.lead_group === jh.f.leadStatus) && (!jh.f.leadOrigin || r.origin_group === jh.f.leadOrigin) && (!jh.f.leadFamily || (r.family || 'none') === jh.f.leadFamily) && (!jh.f.leadAge || r.age_group === jh.f.leadAge));
 const fLeadAge = document.getElementById('f-leadage');
 if (fLeadAge) fLeadAge.addEventListener('change', () => { jh.f.leadAge = fLeadAge.value; redrawLeads(); });
 const fLeadOrigin = document.getElementById('f-leadorigin');
 if (fLeadOrigin) fLeadOrigin.addEventListener('change', () => { jh.f.leadOrigin = fLeadOrigin.value; redrawLeads(); });
+const fLeadFamily = document.getElementById('f-leadfamily');
+if (fLeadFamily) fLeadFamily.addEventListener('change', () => { jh.f.leadFamily = fLeadFamily.value; redrawLeads(); });
 const fLead = document.getElementById('f-leadview');
 if (fLead) fLead.addEventListener('change', () => { jh.f.leadView = fLead.value; redrawLeads(); });
 const fLeadStatus = document.getElementById('f-leadstatus');
@@ -233,6 +235,17 @@ dash.draw('leadOriginSelect', (sel) => {
   sel.value = jh.f.leadOrigin || '';
 });
 
+// Job type (family) from tools/classify-family.ps1 and the lane classifier; labels come from config/job-families.json types.
+dash.draw('leadFamilySelect', (sel) => {
+  const rows = jh.okRows('laneleads');
+  if (!rows) return;
+  const staged = leadStage(rows);
+  const names = { pmo: 'PMO and process excellence', program: 'Program and project', change: 'Change and transformation', ai: 'AI enablement', agile: 'Agile', product: 'Product', operations: 'Business operations', data: 'Data and analytics', 'engineering-management': 'Engineering management', 'customer-success': 'Customer success', platform: 'Hands-on platform', none: 'Not labeled yet' };
+  const keys = Array.from(new Set(staged.map((r) => r.family || 'none')));
+  sel.replaceChildren(new Option('All job types (' + staged.length + ')', ''), ...keys.map((k) => new Option((names[k] || k) + ' (' + staged.filter((r) => (r.family || 'none') === k).length + ')', k)));
+  sel.value = jh.f.leadFamily || '';
+});
+
 dash.draw('leadAgeSelect', (sel) => {
   const rows = jh.okRows('laneleads');
   if (!rows) return;
@@ -242,7 +255,7 @@ dash.draw('leadAgeSelect', (sel) => {
   sel.value = jh.f.leadAge || '';
 });
 
-const redrawLeads = () => { jh.pageReset('tbl-leads'); ['leadViewSelect', 'leadStatusSelect', 'leadOriginSelect', 'leadAgeSelect', 'leadsBody', 'leadsEmpty'].forEach((n) => dash.draw(n)); };
+const redrawLeads = () => { jh.pageReset('tbl-leads'); ['leadViewSelect', 'leadStatusSelect', 'leadOriginSelect', 'leadFamilySelect', 'leadAgeSelect', 'leadsBody', 'leadsEmpty'].forEach((n) => dash.draw(n)); };
 
 const openLeads = document.getElementById('open-leads');
 if (openLeads) openLeads.addEventListener('click', () => { const b = document.querySelector('.jh-tab[data-tab="leads"]'); if (b) b.click(); });

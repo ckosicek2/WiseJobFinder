@@ -28,6 +28,7 @@ Claude creates your working files from the blank templates, interviews you (who 
 | You type | What happens |
 |---|---|
 | `/build-my-resume` | Coaching for a weak resume (executive leader or hands-on IC, written differently), before or after setup: finds what holds each bullet back, interviews you one role at a time for the true facts that are missing, proposes clearer bullets for you to accept or reject, and builds a clean copy of your resume. Never invents a fact and never changes your file. |
+| `/positioning-check` | Shows which kind of job your resume reads as today (for example agile, PMO, program, change, AI, product, operations, data, engineering management, customer success or hands-on platform) and where the same true experience would pass screens better, weighed by how many such jobs you are actually seeing. Advice only: title descriptors beside your official titles, which master resume to build first, honest rewording and questions. Offered at the end of setup. |
 | `/review-resume <LinkedIn link>` | Full review: posting saved, requirements frozen, three graders and a chair, report, tailored resume, tracker, dashboard. Add `solo` for the cheaper single-grader path. |
 | "Score this" and paste a posting | Same, from pasted text (use this when LinkedIn shows a sign-in wall). |
 | "Mark Acme as Applied" | Updates the status everywhere (tracker, dashboard). |
@@ -42,14 +43,16 @@ Claude creates your working files from the blank templates, interviews you (who 
 | Path | What it is | Edit it? |
 |---|---|---|
 | `CLAUDE.md` | The rules Claude follows in this project, loaded every session | Rarely; add your own standing rules at the bottom |
-| `.claude/skills/` | `/setup-job-search`, `/build-my-resume`, `/review-resume`, `/publish-dashboard` | No |
-| `.claude/agents/` | The graders (optimist, skeptic, ambitious), the chair, the solo reviewer, the lane classifier, the tailor, the resume coach, the optional executive editor | No (they are tuned together) |
+| `.claude/skills/` | `/setup-job-search`, `/build-my-resume`, `/positioning-check`, `/review-resume`, `/publish-dashboard` | No |
+| `.claude/agents/` | The graders (optimist, skeptic, ambitious), the chair, the solo reviewer, the lane classifier, the tailor, the resume coach, the positioning coach, the optional executive editor | No (they are tuned together) |
 | `rubric.md` | The scoring rules: categories and weights, credit values, the knockout cap, score bands, how years are counted | Yes, carefully: keep the table layouts; the script reads them |
 | `tools/*.ps1` | The scripts that do the arithmetic, build the resume files and sync the dashboard | No |
 | `routines/daily-lead-scan.md` | The prompt of the nightly scan; it reads its settings from your config | Rarely; change the config instead |
 | `routines/inbox.md` | Your leads inbox (created by setup, git-ignored) | Yes: paste links here |
 | `dashboard-page/` | The dashboard's page source (HTML, scripts, styles) and its data-source manifest | No |
-| `reference/` | The JSON shapes the agents and scripts share | No |
+| `reference/` | The JSON shapes the agents and scripts share, and generic reference postings for the positioning check (`reference/positioning-profiles/`) | No |
+| `templates/config/job-families.json` | The job types (title rules, terms, search phrases, the master resume each type starts from); setup copies it to `config/` | Yes: add types, and set a master once you build one |
+| `tests/` | Title-to-job-type test cases; run `tools/test-job-families.ps1` after changing a title rule | Yes: add a case when a title is mislabelled |
 | `templates/` | Blank starting files (config, dashboard data, tracker headers) that setup copies into place | No |
 | `resume-bank/postures.example.json` | The example positioning profiles that setup rewrites for you | No |
 
@@ -67,6 +70,7 @@ These exist only on your machine; `.gitignore` keeps them out of any commit:
 - **Two lanes, never mixed.** Hands-on and delivery roles (`ic`) are judged on a resume built to show hands-on work; leadership roles (`leadership`) on your resume of record plus an executive-style rewrite. Use one or both.
 - **The nightly scan searches by job-title phrases, then judges fit from the description.** It runs the phrases in your config on LinkedIn's public search (plus The Ladders if you set `scan.use_ladders` to true in your config, and any other boards and company career pages you add), opens each promising posting, and compares what it asks for with your bank and profiles. A role with an unusual title that none of your phrases reach can be missed, so tune the phrases over the first week. It skips postings whose top pay is at or below your floor, keeps postings with no pay, and adds at most `max_new_per_night`.
 - **Optional: the nightly scan can also read about 21,000 employers' own public job feeds.** Set `scan.use_employer_boards` to true and copy `templates/config/employer-scan.example.json` to `config/employer-scan.json` with your title and location filters. `tools/scan-employers.ps1` rotates through the list (Greenhouse, Lever, Ashby, SmartRecruiters, Workable), `tools/get-employer-posting.ps1` fetches a candidate's full text, and nothing about you is sent. See `docs/EMPLOYER_SCAN.md`. The employer list comes from the career-ops project (CC BY 4.0, https://github.com/career-ops-hq/career-ops, licensor Santiago Fernandez de Valderrama); the data is reformatted and credited in `cache/employers/NOTICE.txt`.
+- **Job types and positioning.** Many strong candidates are screened out because their titles and wording come from one discipline while employers search for another name for the same work: an agile leader with "Release Train Engineer" and "Agile Operations" titles applying to roles screened for "PMO" or "Program". Every posting gets a job type (`tools/classify-family.ps1`, rules in `config/job-families.json`, checked by the lane classifier), and once you build a master resume for a type, every tailored resume for that type starts from it. `/positioning-check` measures the gap for your resume: what it reads as, how it screens against postings of every type (`tools/screen-sim.ps1`, a mini screener that imitates a literal first-pass screen) and how many such jobs you are seeing, then a coach turns that into advice. It never adds a fact and never replaces a title; a descriptor goes beside a title only after you confirm it. The screener is an uncalibrated imitation until you log what happened after you applied (`tools/log-outcome.ps1`); the check then shows replies by job type and resume version. See `docs/JOB_TYPES_AND_POSITIONING.md`.
 - **Your resume stays on your machine.** The agents have no web access on purpose. The dashboard holds job titles, companies, scores and your notes, never contact details. Keep the artifact private.
 
 ## Limits you should know
