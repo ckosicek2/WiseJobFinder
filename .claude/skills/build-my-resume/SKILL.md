@@ -78,6 +78,7 @@ Record each decision in `resume-bank/bank.json`; the original text of a bullet i
 ## 8. Show that it helped, and what is next
 - Offer a before-and-after score: ask them for a job they like (a link or pasted text) that fits the kind they coached, then run `/review-resume` on it twice as drafts (`-NoLog`, see step 6 of that skill): once on the original, once on the coached copy, and show both scores and what moved. If setup has not been done yet, skip this and say it can be done after setup.
 - List what is still thin (`still_missing` and any role they skipped) as "add later" items; they can run this skill again for any role at any time, and it will keep what is already in the bank.
+- Offer `/positioning-check`: it shows which job type the coached resume reads as and where the same experience screens best (for example agile work that would pass PMO or program screens with the right title descriptor and wording), without adding any fact.
 - If `/setup-job-search` has not been run, tell them to run it next: it will reuse the bank and the coached wording, and it will ask for the positioning and the job search itself.
 - If they adopt a coached copy as their resume of record, remind them to copy it over their file themselves (keep the original under another name), and that the bank already holds the coached wording, so setup keeps it. A person who coached both kinds keeps both copies: the leadership one is judged against leadership roles and the IC one against IC roles.
 

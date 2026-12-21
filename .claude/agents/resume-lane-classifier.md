@@ -22,6 +22,9 @@ The prompt gives you the job file (`jobs/<job>.md`), its requirements file (`job
 4. Mixed postings: count how many importance-2 requirement items fall in each lane and pick the majority. If it is close, pick the lane the title and summary point to and set `confidence` to `low`.
 5. Never decide by the candidate's wish to apply or by salary.
 
+## Job type (family)
+Within the lane, also decide the job type. Read `config/job-families.json` (or `templates/config/job-families.json` before setup): each type has a label, title rules, terms and a lane hint. If it exists, also read the rules-based first pass in `jobs/<job>.family.json` (from `tools/classify-family.ps1`: title match, term densities per 1,000 words and, when master resumes exist, which one the mini screener rates best). Judge on meaning which type the posting leads with: what the person will own day to day and what the title and summary stress. Agree with the rules pass unless the posting clearly leads elsewhere, and say when you overrule it. If `jobs/<job>.lane.json` already has `"family_source": "user"`, keep the candidate's type.
+
 ## Output
 Write one JSON file to the output path and nothing else:
 
@@ -34,7 +37,11 @@ Write one JSON file to the output path and nothing else:
   "why": "One or two sentences naming the posting lines that decided it.",
   "ic_signals": ["at most 4 short quotes or paraphrases"],
   "leadership_signals": ["at most 4 short quotes or paraphrases"],
-  "importance2_split": { "ic": 0, "leadership": 0 }
+  "importance2_split": { "ic": 0, "leadership": 0 },
+  "family": "one job type from config/job-families.json",
+  "family_confidence": "high" or "medium" or "low",
+  "family_source": "agent",
+  "family_why": "One sentence; say if you overruled the rules pass."
 }
 ```
 

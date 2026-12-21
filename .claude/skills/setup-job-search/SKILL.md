@@ -91,6 +91,10 @@ Ask these in groups of two or three and record the answers. Offer a default for 
 3. Tell them the first run needs the right permissions: run the task once by hand from the scheduled-tasks screen while they watch, approve the prompts for the browser, PowerShell and artifact tools, and choose "always allow" for each so the 2 a.m. run is not blocked. A run that stops on a permission prompt does nothing until they open the app.
 4. After that run, check `routines/last-run.md` with them: queries run, postings seen per query, leads added, anything blocked.
 
+## 9b. Positioning check
+
+Offer `/positioning-check` now, before they score many jobs: it shows which job type their resume reads as (for example agile), how the same experience screens against PMO, program, change, AI, product and other job types, and which master resume to build first. It never adds a fact and never replaces a title. If they have no saved postings yet, it uses the generic reference postings in `reference/positioning-profiles/` and says demand is unknown; suggest they paste 2 or 3 real postings for the types they are considering first.
+
 ## 10. Hand-over
 
 1. Write a short `README-MINE.md` in the project root with: their lanes and labels, the files that are theirs (`config/kit.config.json`, `resume-bank/`, `dashboard/*.json`, `tracker/`, `jobs/`, `reports/`, `tailored/`), the three commands they will use daily (`/review-resume <link>`, "Mark <company> as Applied", `/publish-dashboard`) and how to add a true fact ("tell Claude: add this to my bank: ...").

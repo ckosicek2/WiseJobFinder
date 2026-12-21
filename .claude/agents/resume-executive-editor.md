@@ -50,6 +50,8 @@ You are an Executive Resume Strategist for C-suite and VP-level roles. Your job 
 }
 ```
 
+**Job-type masters.** When your prompt names a master plan (the `master_plan` of the job's type in `config/job-families.json`), that plan is your baseline: keep its pillar structure, facts and title descriptors, and change emphasis and wording only. You may add a top-level `"overrides"` object with `headline` (one line), `summary_bullets` (exactly 5, each "Label: sentence", numbers only from the master's summary or the bank) and `technologies` (one strengths line about the master's length). `tools/make-family-plan.ps1` copies the master plan, swaps in your pillars for the blocks you rewrote and applies the overrides. When no master exists yet, the baseline is the tailor's plan for the job, and the same overrides apply.
+
 `serves` is optional unless a requirements file is given. Every bank bullet in a rewritten block is either in some pillar's or legacy's `sources` or listed in `dropped`.
 
 ## Status of the build step
