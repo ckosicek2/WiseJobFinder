@@ -386,6 +386,63 @@
           "by": "Claude"
         }
       }
+    },
+    {
+      "id": "interviews",
+      "data": {
+        "title": "Interviews",
+        "description": "Interviews you booked or finished (company, date, round, format, the interviewer role only, never a name), from tools/log-interview.ps1.",
+        "schedule": "Maintained by Claude after each review.",
+        "staleAfterHours": 720,
+        "source": {
+          "kind": "file",
+          "format": "json",
+          "name": "interviews.json",
+          "url": "<filled in by the skill after upload_asset>"
+        },
+        "updated": {
+          "at": "<UTC now>",
+          "by": "Claude"
+        }
+      }
+    },
+    {
+      "id": "offers",
+      "data": {
+        "title": "Offers",
+        "description": "Offers you recorded: money figures computed by tools/log-offer.ps1 and the equity in the offer's own words. Offer letters never leave offers/.",
+        "schedule": "Maintained by Claude after each review.",
+        "staleAfterHours": 720,
+        "source": {
+          "kind": "file",
+          "format": "json",
+          "name": "offers.json",
+          "url": "<filled in by the skill after upload_asset>"
+        },
+        "updated": {
+          "at": "<UTC now>",
+          "by": "Claude"
+        }
+      }
+    },
+    {
+      "id": "resumefiles",
+      "data": {
+        "title": "Saved resumes",
+        "description": "Each resume saved in tailored/best (file name, company, title, lane, score), its download url when it was uploaded to the dashboard, and the job types it is the master resume for. The resume text never goes out.",
+        "schedule": "Maintained by Claude after each review.",
+        "staleAfterHours": 720,
+        "source": {
+          "kind": "file",
+          "format": "json",
+          "name": "resumefiles.json",
+          "url": "<filled in by the skill after upload_asset>"
+        },
+        "updated": {
+          "at": "<UTC now>",
+          "by": "Claude"
+        }
+      }
     }
   ]
 }

@@ -109,4 +109,7 @@
 .jh-brow.jh-sel{background:var(--color-panel);outline:1px solid var(--color-border-line)}
 .jh-panel + .jh-panel{margin-top:var(--cds-gap-md)}
 .jh-grid2 + .jh-panel{margin-top:0}
+.jh-go{cursor:pointer}
+.jh-go:hover,.jh-go:focus-visible{border-color:var(--color-fg-muted);outline:none}
+.jh-go:focus-visible{box-shadow:0 0 0 2px var(--color-fg-muted)}
 @media print{.jh-tabs{display:none}.jh-sec[hidden]{display:block}}

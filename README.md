@@ -53,7 +53,7 @@ Claude creates your working files from the blank templates, interviews you (who 
 | `tools/*.ps1` | The scripts that do the arithmetic, build the resume files and sync the dashboard | No |
 | `routines/daily-lead-scan.md` | The prompt of the nightly scan; it reads its settings from your config | Rarely; change the config instead |
 | `routines/inbox.md` | Your leads inbox (created by setup, git-ignored) | Yes: paste links here |
-| `dashboard-page/` | The dashboard's page source (HTML, scripts, styles) and its data-source manifest | No |
+| `dashboard-page/` | The dashboard's page source (HTML, scripts, styles) and its data-source manifest: Overview tiles that open filtered views, Job leads with search, level, job type, age, pay-vs-average filters and one resume download per lead, Jobs with follow-ups, outcomes, interviews and offers | No |
 | `reference/` | The JSON shapes the agents and scripts share, and generic reference postings for the positioning check (`reference/positioning-profiles/`) | No |
 | `templates/config/job-families.json` | The job types (title rules, terms, search phrases, the master resume each type starts from); setup copies it to `config/` | Yes: add types, and set a master once you build one |
 | `tests/` | Title-to-job-type test cases; run `tools/test-job-families.ps1` after changing a title rule | Yes: add a case when a title is mislabelled |

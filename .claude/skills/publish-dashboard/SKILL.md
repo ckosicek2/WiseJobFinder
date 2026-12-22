@@ -51,6 +51,7 @@ Write `dashboard.url`, `dashboard.slug` and `dashboard.user_id` into `config/kit
 ## 7. Refresh (every later run, and step 8 of `/review-resume`)
 
 1. Update the hand-maintained files in `dashboard/` as step 8 of the review skill says.
+   - **Resume downloads.** The Job leads board offers each lead's resume as a download only when the file was uploaded. For every resume saved to `tailored/best` that is not yet in `dashboard/resume-uploads.json` (a lead's tailored resume, and each job-type master named in `config/job-families.json`), run `upload_asset` with the name `resume.docx` (at most 13 per call). A path with a non-ASCII character, such as an en dash, must first be copied to an ASCII name in a scratch folder. Add each `file name -> /_blob/<id>` pair to `uploads` in `dashboard/resume-uploads.json`. A resume that was never uploaded shows a Copy path link instead.
 2. Run `powershell -NoProfile -File tools/dashboard-sync.ps1`. If it prints `DASHBOARD CURRENT`, stop.
 3. `upload_asset` the listed files, `db_list` the `datasets` collection for each document's `version`, then one `db_write` of `merge` ops on `datasets/<id>`: `{"source": {"url": "/_blob/<new id>"}, "updated": {"at": "<UTC now>", "by": "Claude"}}` with that document's `ifVersion`.
 4. `dashboard-sync.ps1 -Record "id=/_blob/<id>,..."`, then read the page `check` document.
