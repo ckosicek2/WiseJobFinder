@@ -31,7 +31,7 @@ After replacing, check that no `[[` remains.
 
 ## 4. Upload the data and write the documents
 
-1. Run `powershell -NoProfile -File tools/dashboard-sync.ps1`. It exports the data files to `dashboard/export/` and lists them (13 files, mostly empty lists at first).
+1. Run `powershell -NoProfile -File tools/dashboard-sync.ps1`. It exports the data files to `dashboard/export/` and lists them (20 files, mostly empty lists at first).
 2. Upload them with `upload_asset` (the file names are the names in `dashboard/export/`, for example `reviews.json`; at most 10 per call). Keep each returned `/_blob/<id>` url.
 3. Call `db_whoami` and note the user `id`.
 4. Read `dashboard-page/datasets.manifest.json`. In one `db_write` (op `set`, no `ifVersion` for new documents), write:

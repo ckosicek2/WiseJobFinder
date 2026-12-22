@@ -326,4 +326,31 @@ foreach ($s in $stories) {
     }
 }
 Save-Rows 'stories' $stories
+
+# ---------- elevator speech per lane (dashboard/pitch.json, written by /elevator-pitch after the user approves it) ----------
+$bankNums = @{}
+foreach ($bt in $bankText.Values) { foreach ($n in (Get-Nums $bt)) { $bankNums[($n -replace ',', '')] = $true } }
+$piRows = @()
+if (Test-RootPath 'dashboard/pitch.json') {
+    foreach ($pi in @((Read-RootJson 'dashboard/pitch.json').pitches)) {
+        $speech = "$($pi.speech)".Trim()
+        if (-not $speech) { continue }
+        $piAll = "$($pi.audience) $speech $($pi.terms) $($pi.avoid)"
+        if ($piAll -match '[\w.+-]+@[\w-]+\.\w+' -or $piAll -match '\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}' -or $piAll -match 'linkedin\.com/in/') {
+            Write-Host "WARNING: pitch $($pi.lane) looks like it contains contact details, so it was not exported"
+            continue
+        }
+        foreach ($n in (Get-Nums $speech)) {
+            if (-not $bankNums.ContainsKey(($n -replace ',', ''))) { Write-Host "WARNING: pitch $($pi.lane) cites the number '$n', which is not in the bullet bank" }
+        }
+        $piWords = @($speech -split '\s+').Count
+        if ($piWords -gt 90) { Write-Host "WARNING: pitch $($pi.lane) is $piWords words; keep it under 90 (about 35 seconds spoken)" }
+        $piRows += [pscustomobject][ordered]@{
+            id = "$($pi.lane)"; lane = "$($pi.lane)"; audience = "$($pi.audience)"; speech = $speech; terms = "$($pi.terms)"; avoid = "$($pi.avoid)"
+            words = $piWords; updated = "$($pi.updated)"
+        }
+    }
+}
+if (-not $piRows.Count) { $piRows = @([pscustomobject][ordered]@{ id = '_none'; lane = ''; audience = ''; speech = ''; terms = ''; avoid = ''; words = 0; updated = '' }) }
+Save-Rows 'pitch' $piRows
 Write-Host "Exported to $exportDir"

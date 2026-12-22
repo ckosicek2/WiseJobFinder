@@ -40,6 +40,7 @@ Claude creates your working files from the blank templates, interviews you (who 
 | `/prepare-application <job>` | Drafts a cover letter, answers to common application questions and a short outreach note from your true facts, then checks every number. Drafts only: nothing is sent. |
 | `/interview-prep <job>`, `/interview-practice <job>`, `/interview-debrief <job>` | A prep plan (likely questions, the true story for each, honest gap answers, questions to ask, a red-flag check), a mock interview in chat, and a debrief of your own notes afterwards. |
 | `/offer-review <job>` | Reads an offer with you: clause by clause, questions for a lawyer, comparison with the posted range, negotiation points. Not legal or financial advice; the pay arithmetic comes from `tools/log-offer.ps1`. |
+| `/elevator-pitch [leadership or ic]` | Writes your elevator speech for recruiters (20 to 30 seconds, one per lane) from your true facts in plain words, checks every number, and shows it on the dashboard once you approve it. |
 | `/company-brief <company>` | A short brief on one company from public sources, searched by company name only. |
 
 ## What is in this repository
@@ -47,7 +48,7 @@ Claude creates your working files from the blank templates, interviews you (who 
 | Path | What it is | Edit it? |
 |---|---|---|
 | `CLAUDE.md` | The rules Claude follows in this project, loaded every session | Rarely; add your own standing rules at the bottom |
-| `.claude/skills/` | `/setup-job-search`, `/build-my-resume`, `/positioning-check`, `/review-resume`, `/publish-dashboard`, `/prepare-application`, `/interview-prep`, `/interview-practice`, `/interview-debrief`, `/offer-review`, `/company-brief` | No |
+| `.claude/skills/` | `/setup-job-search`, `/build-my-resume`, `/positioning-check`, `/review-resume`, `/publish-dashboard`, `/prepare-application`, `/interview-prep`, `/interview-practice`, `/interview-debrief`, `/offer-review`, `/company-brief`, `/elevator-pitch` | No |
 | `.claude/agents/` | The graders (optimist, skeptic, ambitious), the chair, the solo reviewer, the lane classifier, the tailor, the resume coach, the positioning coach, the optional executive editor, the application writer, the interview coach, the offer reviewer | No (they are tuned together) |
 | `rubric.md` | The scoring rules: categories and weights, credit values, the knockout cap, score bands, how years are counted | Yes, carefully: keep the table layouts; the script reads them |
 | `tools/*.ps1` | The scripts that do the arithmetic, build the resume files and sync the dashboard | No |
@@ -63,7 +64,7 @@ Claude creates your working files from the blank templates, interviews you (who 
 ## What setup creates (all git-ignored)
 
 These exist only on your machine; `.gitignore` keeps them out of any commit:
-`config/` (your settings), `dashboard/` (runs, resume versions, leads, questions, stories), `tracker/` (every review and gap), `resume-bank/bank.json` and `postures.json`, `jobs/`, `reports/`, `tailored/`, `drafts/`, `cache/`, `applications/`, `interview/`, `offers/`, `research/`, your resume `.docx`, `routines/last-run.md` and `README-MINE.md`.
+`config/` (your settings), `dashboard/` (runs, resume versions, leads, questions, stories, elevator speech), `tracker/` (every review and gap), `resume-bank/bank.json` and `postures.json`, `jobs/`, `reports/`, `tailored/`, `drafts/`, `cache/`, `applications/`, `interview/`, `offers/`, `research/`, your resume `.docx`, `routines/last-run.md` and `README-MINE.md`.
 
 **Keep your data out of git.** If you want to version your own search, use a separate private repository for that folder, or remove the ignore lines you want to track and keep the repository private. Never publish a repository that contains your resume, scores, notes or dashboard ids.
 

@@ -95,6 +95,10 @@ Ask these in groups of two or three and record the answers. Offer a default for 
 
 Offer `/positioning-check` now, before they score many jobs: it shows which job type their resume reads as (for example agile), how the same experience screens against PMO, program, change, AI, product and other job types, and which master resume to build first. It never adds a fact and never replaces a title. If they have no saved postings yet, it uses the generic reference postings in `reference/positioning-profiles/` and says demand is unknown; suggest they paste 2 or 3 real postings for the types they are considering first.
 
+## 9c. Elevator speech
+
+Offer `/elevator-pitch`: a 20 to 30 second introduction for recruiters, one per lane, written from their bullet bank and shown on the dashboard's Interview stories tab once they approve it. It is optional and can be run any time.
+
 ## 10. Hand-over
 
 1. Write a short `README-MINE.md` in the project root with: their lanes and labels, the files that are theirs (`config/kit.config.json`, `resume-bank/`, `dashboard/*.json`, `tracker/`, `jobs/`, `reports/`, `tailored/`), the three commands they will use daily (`/review-resume <link>`, "Mark <company> as Applied", `/publish-dashboard`) and how to add a true fact ("tell Claude: add this to my bank: ...").

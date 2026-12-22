@@ -284,6 +284,25 @@
       }
     },
     {
+      "id": "pitch",
+      "data": {
+        "title": "Elevator speech",
+        "description": "A short spoken introduction for recruiters, one per lane, written from your true facts by /elevator-pitch and approved by you.",
+        "schedule": "Updated whenever you run /elevator-pitch.",
+        "staleAfterHours": 720,
+        "source": {
+          "kind": "file",
+          "format": "json",
+          "name": "pitch.json",
+          "url": "<filled in by the skill after upload_asset>"
+        },
+        "updated": {
+          "at": "<UTC now>",
+          "by": "Claude"
+        }
+      }
+    },
+    {
       "id": "actions",
       "data": {
         "title": "My progress on gaps",

@@ -135,6 +135,25 @@ dash.draw('lanePanel', (el) => {
   root.append('p').attr('class', 'jh-help').attr('data-source', 'laneview').attr('data-field', 'avoid').attr('data-row', '0').text(r.avoid);
 });
 
+dash.draw('pitchPanel', (el) => {
+  const rows = jh.okRows('pitch');
+  const root = d3.select(el);
+  root.selectAll('*').remove();
+  if (!rows) return;
+  const r = rows.find((x) => x.lane === jh.lane() && x.speech);
+  if (!r) { root.append('p').attr('class', 'jh-help').text('No elevator speech for this lane yet. In Claude Code, run /elevator-pitch to write one from your own facts.'); return; }
+  const cell = (sel, f) => sel.attr('data-source', 'pitch').attr('data-field', f).attr('data-where', 'id=' + r.id).text(r[f]);
+  if (r.audience) cell(root.append('p').attr('class', 'jh-help'), 'audience');
+  const sp = root.append('p').attr('class', 'jh-learn-text');
+  sp.append('span').text('\u201c');
+  cell(sp.append('span'), 'speech');
+  sp.append('span').text('\u201d');
+  if (!r.terms && !r.avoid) return;
+  const tip = root.append('p').attr('class', 'jh-help');
+  if (r.terms) { tip.append('b').text('Terms recruiters search on: '); cell(tip.append('span'), 'terms'); }
+  if (r.avoid) { tip.append('b').text((r.terms ? ' ' : '') + 'Avoid as a target: '); cell(tip.append('span'), 'avoid'); }
+});
+
 dash.draw('storyTheme', (sel) => {
   const rows = jh.okRows('storyview') || [];
   const themes = Array.from(new Set(rows.map((r) => r.theme)));
