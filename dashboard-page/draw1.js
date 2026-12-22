@@ -48,10 +48,10 @@ window.jh = (function () {
 
 const jh = window.jh;
 
-// Chart colors come from the --jh-s1..s3 tokens in app.css (categorical order: blue, orange, aqua), never from the host palette.
-jh.sc = function (i) { return 'var(--jh-s' + (i + 1) + ')'; };
 // Shared pager. Every long table body or card list calls jh.paged(el, rows, size) before it draws
 // (use the returned .rows) and pg.done() after it draws. The pager lives inside the draw's own element.
+// Chart colors come from the --jh-s1..s3 tokens in app.css (categorical order: blue, orange, aqua), never from the host palette.
+jh.sc = function (i) { return 'var(--jh-s' + (i + 1) + ')'; };
 jh.f.page = {};
 jh.f.pageTotal = {};
 jh.pageKey = function (el) {
