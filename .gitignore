@@ -23,6 +23,10 @@
 !/drafts/.keep
 /cache/*
 !/cache/.keep
+/applications/
+/interview/
+/offers/
+/research/
 /routines/last-run.md
 /routines/last-validation.md
 /routines/backlog.md
