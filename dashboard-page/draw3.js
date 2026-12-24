@@ -3,8 +3,17 @@ const splitBar = (s) => String(s || '').split(' | ').map((x) => x.trim()).filter
 const splitComma = (s) => String(s || '').split(',').map((x) => x.trim()).filter((x) => x);
 const isNotQualified = (r) => typeof r.score === 'number' && r.score < 40;
 if (jh.f && jh.f.leadStatus === undefined) jh.f.leadStatus = 'todo';
-const leadStage = (rows) => rows.filter((r) => (jh.f.leadView === 'notq') === isNotQualified(r));
-const leadView = (rows) => leadStage(rows).filter((r) => (!jh.f.leadStatus || r.lead_group === jh.f.leadStatus) && (!jh.f.leadOrigin || r.origin_group === jh.f.leadOrigin) && (!jh.f.leadFamily || (r.family || 'none') === jh.f.leadFamily) && (!jh.f.leadAge || r.age_group === jh.f.leadAge));
+const isDevExcl = (r) => r.exclusion === 'developer';
+const leadStage = (rows) => rows.filter((r) => (jh.f.leadView === 'devx' ? isDevExcl(r) : (!isDevExcl(r) && (jh.f.leadView === 'notq') === isNotQualified(r))));
+const leadView = (rows) => leadStage(rows).filter((r) => (!jh.f.leadStatus || r.lead_group === jh.f.leadStatus) && (!jh.f.leadOrigin || r.origin_group === jh.f.leadOrigin) && (!jh.f.leadFamily || (r.family || 'none') === jh.f.leadFamily) && (!jh.f.leadAge || r.age_group === jh.f.leadAge) && (!jh.f.leadLevel || r.level_group === jh.f.leadLevel) && (!jh.f.leadPay || r.pay_group === jh.f.leadPay) && (!jh.f.leadNew || r.is_new) && (!String(jh.f.leadSearch || '').trim() || String(r.company || '').toLowerCase().indexOf(String(jh.f.leadSearch).trim().toLowerCase()) >= 0));
+const fLeadLevel = document.getElementById('f-leadlevel');
+if (fLeadLevel) fLeadLevel.addEventListener('change', () => { jh.f.leadLevel = fLeadLevel.value; redrawLeads(); });
+const fLeadPay = document.getElementById('f-leadpay');
+if (fLeadPay) fLeadPay.addEventListener('change', () => { jh.f.leadPay = fLeadPay.value; redrawLeads(); });
+const fLeadNew = document.getElementById('f-leadnew');
+if (fLeadNew) fLeadNew.addEventListener('change', () => { jh.f.leadNew = fLeadNew.value === '1'; redrawLeads(); });
+const fLeadSearch = document.getElementById('f-leadsearch');
+if (fLeadSearch) fLeadSearch.addEventListener('input', () => { jh.f.leadSearch = fLeadSearch.value; redrawLeads(); });
 const fLeadAge = document.getElementById('f-leadage');
 if (fLeadAge) fLeadAge.addEventListener('change', () => { jh.f.leadAge = fLeadAge.value; redrawLeads(); });
 const fLeadOrigin = document.getElementById('f-leadorigin');
@@ -16,7 +25,6 @@ if (fLead) fLead.addEventListener('change', () => { jh.f.leadView = fLead.value;
 const fLeadStatus = document.getElementById('f-leadstatus');
 if (fLeadStatus) fLeadStatus.addEventListener('change', () => { jh.f.leadStatus = fLeadStatus.value; redrawLeads(); });
 if (jh.f.leadSort === undefined) jh.f.leadSort = null;
-// The chosen sort is saved as a row in the prefs store, so it stays the same after a refresh.
 const loadLeadSort = () => {
   if (jh.f.leadSortLoaded) return;
   const prefs = jh.okRows('prefs');
@@ -41,6 +49,8 @@ const riskCell = (td, r) => {
   if (r.risk_referral) { const d = document.createElement('div'); d.className = 'jh-help'; d.textContent = 'referral advised'; td.appendChild(d); }
 };
 const leadSortVal = {
+  level: (r) => (typeof r.level_rank === 'number' ? r.level_rank : null),
+  custom: (r) => (typeof r.custom_gain === 'number' ? r.custom_gain : null),
   risk: (r) => (typeof r.risk_rank === 'number' && r.risk_rank < 4 ? r.risk_rank : null),
   found_label: (r) => String(r.found || ''),
   score: (r) => (typeof r.score === 'number' ? r.score : null),
@@ -65,9 +75,11 @@ const leadSorted = (rows) => {
     return a.i - b.i;
   }).map((x) => x.r);
 };
-const leadSortNames = { found_label: 'Added to the board', age_days: 'Age', company: 'Company', title: 'Job', origin: 'From', salary: 'Salary', location: 'Location', link: 'Link', status: 'Status', score: 'Score', risk: 'Screen risk', note: 'Notes' };
-const leadFirstDir = (f) => ((f === 'score' || f === 'found_label' || f === 'salary') ? 'desc' : 'asc');
+const leadSortNames = { found_label: 'Added, age and source', age_days: 'Age', company: 'Company', title: 'Job', level: 'Level', origin: 'From', salary: 'Salary', location: 'Location', link: 'Link', status: 'Status', score: 'Score', custom: 'Custom resume', risk: 'Screen risk', note: 'Notes' };
+const leadFirstDir = (f) => ((f === 'score' || f === 'found_label' || f === 'salary' || f === 'custom') ? 'desc' : 'asc');
 const leadSortWords = (f, dir) => {
+  if (f === 'level') return dir === 'asc' ? 'executive track first' : 'other levels first';
+  if (f === 'custom') return dir === 'desc' ? 'biggest gain from a custom resume first' : 'smallest gain first';
   if (f === 'age_days') return dir === 'asc' ? 'newest first' : 'oldest first';
   if (f === 'risk') return dir === 'asc' ? 'highest risk first' : 'lowest risk first';
   if (f === 'score' || f === 'salary') return dir === 'desc' ? 'highest first' : 'lowest first';
@@ -75,7 +87,6 @@ const leadSortWords = (f, dir) => {
   return dir === 'asc' ? 'A to Z' : 'Z to A';
 };
 const redrawLeadSort = () => { jh.pageReset('tbl-leads'); dash.draw('leadSortNote'); dash.draw('leadsBody'); };
-// Header clicks are read from the table, never written into it (the page rules reject writes inside a table outside its draw function).
 const leadTable = document.getElementById('tbl-leads');
 if (leadTable) leadTable.addEventListener('click', (e) => {
   const th = e.target && e.target.closest ? e.target.closest('th') : null;
@@ -122,6 +133,25 @@ dash.draw('lanePanel', (el) => {
     box.append(blk[2]).attr('class', 'jh-list').selectAll('li').data(splitBar(blk[1])).join('li').text((x) => x);
   });
   root.append('p').attr('class', 'jh-help').attr('data-source', 'laneview').attr('data-field', 'avoid').attr('data-row', '0').text(r.avoid);
+});
+
+dash.draw('pitchPanel', (el) => {
+  const rows = jh.okRows('pitch');
+  const root = d3.select(el);
+  root.selectAll('*').remove();
+  if (!rows) return;
+  const r = rows.find((x) => x.lane === jh.lane() && x.speech);
+  if (!r) { root.append('p').attr('class', 'jh-help').text('No elevator speech for this lane yet. In Claude Code, run /elevator-pitch to write one from your own facts.'); return; }
+  const cell = (sel, f) => sel.attr('data-source', 'pitch').attr('data-field', f).attr('data-where', 'id=' + r.id).text(r[f]);
+  if (r.audience) cell(root.append('p').attr('class', 'jh-help'), 'audience');
+  const sp = root.append('p').attr('class', 'jh-learn-text');
+  sp.append('span').text('\u201c');
+  cell(sp.append('span'), 'speech');
+  sp.append('span').text('\u201d');
+  if (!r.terms && !r.avoid) return;
+  const tip = root.append('p').attr('class', 'jh-help');
+  if (r.terms) { tip.append('b').text('Terms recruiters search on: '); cell(tip.append('span'), 'terms'); }
+  if (r.avoid) { tip.append('b').text((r.terms ? ' ' : '') + 'Avoid as a target: '); cell(tip.append('span'), 'avoid'); }
 });
 
 dash.draw('storyTheme', (sel) => {
@@ -200,21 +230,154 @@ dash.draw('storyCards', (el) => {
   pgS.done();
 });
 
+// Hide pay (demo mode). Starts OFF at every page load (pay shown); the button under the title turns it on. It masks pay on the screen only
+// (the Salary columns, the Average pay range tile, the Offers money columns and any dollar amount in lead notes and in the scan explainer).
+// To remove it for good, delete this block.
+(function () {
+  const root = document.querySelector('.jh');
+  const title = document.getElementById('jh-title');
+  if (!root || !title) return;
+  jh.hidePay = false;
+  const PAY_FIELDS = ['salary', 'base_label', 'bonus_label', 'sign_on_label', 'first_year_label', 'range_label', 'equity_note'];
+  const SCOPES = ['#leads', '#panel-newleads', '#panel-offers', '#panel-lane', '#jh-take'];
+  const dash2 = String.fromCharCode(8211) + String.fromCharCode(8212);
+  const MONEY = new RegExp('\\$\\s?\\d[\\d,]*(?:\\.\\d+)?(?:\\s?[kKmM]{1,2}\\b)?(?:\\s?(?:-|to|and|[' + dash2 + '])\\s?\\$?\\s?\\d[\\d,]*(?:\\.\\d+)?(?:\\s?[kKmM]{1,2}\\b)?)?', 'g');
+  const MASK = '[pay hidden]';
+  const saved = new Map();
+  let queued = false;
+  const maskCell = (td) => {
+    if (td.textContent === MASK) return;
+    td.dataset.payOrig = td.textContent;
+    td.textContent = MASK;
+  };
+  const apply = () => {
+    queued = false;
+    if (!jh.hidePay) return;
+    root.querySelectorAll('table').forEach((t) => {
+      const idx = [];
+      Array.from(t.querySelectorAll('thead th')).forEach((h, i) => { if (PAY_FIELDS.indexOf(h.dataset.field) >= 0) idx.push(i); });
+      if (!idx.length) return;
+      t.querySelectorAll('tbody tr').forEach((tr) => { idx.forEach((i) => { if (tr.children[i]) maskCell(tr.children[i]); }); });
+    });
+    root.querySelectorAll('[data-field="pay_label"], [data-field="pay_avg_label"]').forEach(maskCell);
+    saved.forEach((v, n) => { if (!n.isConnected) saved.delete(n); });
+    SCOPES.forEach((sel) => {
+      root.querySelectorAll(sel).forEach((scope) => {
+        const w = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT, null);
+        const hits = [];
+        while (w.nextNode()) {
+          const n = w.currentNode;
+          const p = n.parentNode;
+          if (p && /^(SCRIPT|STYLE|TEXTAREA)$/.test(p.nodeName)) continue;
+          MONEY.lastIndex = 0;
+          if (MONEY.test(n.nodeValue)) hits.push(n);
+        }
+        hits.forEach((n) => { saved.set(n, n.nodeValue); MONEY.lastIndex = 0; n.nodeValue = n.nodeValue.replace(MONEY, MASK); });
+      });
+    });
+  };
+  const reveal = () => {
+    saved.forEach((v, n) => { if (n.isConnected) n.nodeValue = v; });
+    saved.clear();
+    root.querySelectorAll('[data-pay-orig]').forEach((td) => { td.textContent = td.dataset.payOrig; delete td.dataset.payOrig; });
+  };
+  const schedule = () => { if (jh.hidePay && !queued) { queued = true; requestAnimationFrame(apply); } };
+  dash.draw('payToggleLabel', (el) => { el.textContent = jh.hidePay ? 'Pay is hidden. Click to show it' : 'Hide pay'; });
+  dash.draw('payFloor', (el) => { el.textContent = jh.hidePay ? 'your minimum' : '$170,000'; });
+  const btn = document.getElementById('jh-hidepay');
+  if (btn) btn.addEventListener('click', () => { jh.hidePay = !jh.hidePay; if (jh.hidePay) apply(); else reveal(); dash.draw('payToggleLabel'); dash.draw('payFloor'); });
+  new MutationObserver(schedule).observe(root, { childList: true, subtree: true, characterData: true });
+  apply();
+})();
+
+// Clickable tiles: an element with data-go='<tab id>' opens that tab; on the leads tab, data-filters='view=notq;status=todo;origin=nightly;new=1;sort=salary'
+// sets those filters first (every filter not named is reset to All). Used by the Overview tiles.
+jh.go = function (el) {
+  const tab = el.dataset.go;
+  const spec = {};
+  String(el.dataset.filters || '').split(';').forEach((p) => { const i = p.indexOf('='); if (i > 0) spec[p.slice(0, i).trim()] = p.slice(i + 1).trim(); });
+  if (tab === 'leads') {
+    jh.f.leadView = spec.view || '';
+    jh.f.leadStatus = spec.status || '';
+    jh.f.leadOrigin = spec.origin || '';
+    jh.f.leadFamily = spec.family || '';
+    jh.f.leadAge = spec.age || '';
+    jh.f.leadLevel = spec.level || '';
+    jh.f.leadPay = spec.pay || '';
+    jh.f.leadNew = spec.new === '1';
+    jh.f.leadSearch = '';
+    if (spec.sort) { jh.f.leadSort = { f: spec.sort, dir: spec.dir === 'asc' ? 'asc' : 'desc' }; jh.f.leadSortLoaded = true; }
+  }
+  const b = document.querySelector('.jh-tab[data-tab="' + tab + '"]');
+  if (b) b.click();
+  if (tab === 'leads') { redrawLeads(); dash.draw('leadSortNote'); }
+  window.scrollTo(0, 0);
+};
+document.addEventListener('click', (e) => {
+  const g = e.target && e.target.closest ? e.target.closest('[data-go]') : null;
+  if (g && !e.target.closest('a, button, select, input')) jh.go(g);
+});
+document.addEventListener('keydown', (e) => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.matches && e.target.matches('[data-go]')) { e.preventDefault(); jh.go(e.target); }
+});
+
+dash.draw('interviewBody', (el) => {
+  const rows = jh.okRows('interviewview');
+  if (!rows) { el.replaceChildren(); return; }
+  fillBody(el, rows, [{ f: 'when_label' }, { f: 'company' }, { f: 'title' }, { f: 'round' }, { f: 'format' }, { f: 'with_role' }, { f: 'status_label', cls: (v) => (String(v).indexOf('date passed') >= 0 ? 'jh-warn' : null) }, { f: 'prep_label', cls: (v) => (String(v).indexOf('ready') >= 0 ? 'jh-ok' : (String(v).indexOf('No prep yet') === 0 ? 'jh-warn' : null)) }, { f: 'debrief_label' }], 'id');
+});
+
+dash.draw('interviewEmpty', (el) => {
+  const rows = jh.okRows('interviewview');
+  el.textContent = rows && !rows.length ? 'No interview is recorded for this lane yet. When one is booked, tell Claude the company, date, time and round, for example: Acme recruiter screen on Dec 22 at 2 pm by video.' : '';
+});
+
+dash.draw('offerBody', (el) => {
+  const rows = jh.okRows('offerview');
+  if (!rows) { el.replaceChildren(); return; }
+  fillBody(el, rows, [{ f: 'company' }, { f: 'title' }, { f: 'status' }, { f: 'base_label' }, { f: 'bonus_label' }, { f: 'sign_on_label' }, { f: 'first_year_label' }, { f: 'range_label' }, { f: 'deadline_label', cls: (v) => (/\((today|[1-3] days? left)\)/.test(String(v)) ? 'jh-warn' : null) }, { f: 'equity_note', cls: () => 'jh-long' }], 'id');
+});
+
+dash.draw('offerEmpty', (el) => {
+  const rows = jh.okRows('offerview');
+  el.textContent = rows && !rows.length ? 'No offer is recorded for this lane yet.' : '';
+});
+
+dash.draw('followupBody', (el) => {
+  const rows = jh.okRows('followups');
+  if (!rows) { el.replaceChildren(); return; }
+  const urg = (v) => (v === 'Do now' ? 'jh-warn' : (v === 'Ghosted' ? 'jh-bad' : (v === 'Done' ? 'jh-ok' : null)));
+  fillBody(el, rows, [{ f: 'company' }, { f: 'title' }, { f: 'applied_on' }, { f: 'days_label' }, { f: 'stage' }, { f: 'referral_label' }, { f: 'urgency', cls: urg }, { f: 'action', cls: () => 'jh-long' }], 'id');
+});
+
+dash.draw('followupEmpty', (el) => {
+  const rows = jh.okRows('followups');
+  el.textContent = rows && !rows.length ? 'No application in this lane is waiting on a follow-up. Applications appear here once their status is Applied and the applied day is recorded.' : '';
+});
+
+dash.draw('funnelBody', (el) => {
+  const rows = jh.okRows('funnelstats');
+  if (!rows) { el.replaceChildren(); return; }
+  fillBody(el, rows, [{ f: 'group' }, { f: 'n' }, { f: 'replied_label' }, { f: 'advanced_label' }, { f: 'rejected_label' }, { f: 'waiting' }, { f: 'median_days' }, { f: 'reading', cls: (v) => (v === 'Too few to read' ? 'jh-warn' : null) }], 'id');
+});
+
 dash.draw('leadsEmpty', (el) => {
   const rows = jh.okRows('laneleads');
   if (!rows) { el.textContent = ''; return; }
   const shown = leadView(rows).length;
   const none = { todo: 'Nothing left to review or apply for in this view.', applied: 'You have not applied for any lead in this view yet.', passed: 'No lead in this view is marked passed or closed.' };
-  el.textContent = shown ? '' : (jh.f.leadView === 'notq' ? 'No lead has scored below 40 in this status view.' : (jh.f.leadStatus ? none[jh.f.leadStatus] : 'No active leads for this lane yet. New roles are added on your nightly schedule.'));
+  const q = String(jh.f.leadSearch || '').trim().toLowerCase();
+  const anyMatch = q ? rows.filter((r) => String(r.company || '').toLowerCase().indexOf(q) >= 0).length : 0;
+  el.textContent = shown ? '' : (q ? (anyMatch ? anyMatch + (anyMatch === 1 ? ' lead matches' : ' leads match') + ' that company name under other filters. Set Application status to All statuses, or switch the View, to see ' + (anyMatch === 1 ? 'it.' : 'them.') : 'No lead matches that company name.') : jh.f.leadView === 'devx' ? 'No lead is set aside for needing hands-on coding.' : jh.f.leadView === 'notq' ? 'No lead has scored below 40 in this status view.' : (jh.f.leadStatus ? none[jh.f.leadStatus] : 'No active leads for this lane yet. New roles are added every night'));
 });
 
-// The three filter menus are empty in index.html and filled here: a data-draw element must start empty and is the only thing its draw may write to.
 dash.draw('leadViewSelect', (sel) => {
   const rows = jh.okRows('laneleads');
   if (!rows) return;
-  const nq = rows.filter(isNotQualified).length;
-  sel.replaceChildren(new Option('Active leads (' + (rows.length - nq) + ')', ''), new Option('Not qualified, score below 40 (' + nq + ')', 'notq'));
-  sel.value = jh.f.leadView === 'notq' ? 'notq' : '';
+  const dx = rows.filter(isDevExcl).length;
+  const nq = rows.filter((r) => !isDevExcl(r) && isNotQualified(r)).length;
+  sel.replaceChildren(new Option('Active leads (' + (rows.length - nq - dx) + ')', ''), new Option('Not qualified, score below 40 (' + nq + ')', 'notq'), new Option('Developer exclusion, needs hands-on coding (' + dx + ')', 'devx'));
+  sel.value = (jh.f.leadView === 'notq' || jh.f.leadView === 'devx') ? jh.f.leadView : '';
 });
 
 dash.draw('leadStatusSelect', (sel) => {
@@ -235,7 +398,7 @@ dash.draw('leadOriginSelect', (sel) => {
   sel.value = jh.f.leadOrigin || '';
 });
 
-// Job type (family) from tools/classify-family.ps1 and the lane classifier; labels come from config/job-families.json types.
+// Job type (family) from tools/classify-family.ps1 and the lane classifier; it picks the master resume a rewrite starts from.
 dash.draw('leadFamilySelect', (sel) => {
   const rows = jh.okRows('laneleads');
   if (!rows) return;
@@ -255,7 +418,34 @@ dash.draw('leadAgeSelect', (sel) => {
   sel.value = jh.f.leadAge || '';
 });
 
-const redrawLeads = () => { jh.pageReset('tbl-leads'); ['leadViewSelect', 'leadStatusSelect', 'leadOriginSelect', 'leadFamilySelect', 'leadAgeSelect', 'leadsBody', 'leadsEmpty'].forEach((n) => dash.draw(n)); };
+dash.draw('leadLevelSelect', (sel) => {
+  const rows = jh.okRows('laneleads');
+  if (!rows) return;
+  const staged = leadStage(rows);
+  sel.replaceChildren(new Option('All levels (' + staged.length + ')', ''), new Option('Executive track: AVP, VP, Director, Head of (' + staged.filter((r) => r.level_group === 'exec').length + ')', 'exec'), new Option('Other levels: principal, lead, manager (' + staged.filter((r) => r.level_group === 'other').length + ')', 'other'));
+  sel.value = jh.f.leadLevel || '';
+});
+
+dash.draw('leadPaySelect', (sel) => {
+  const rows = jh.okRows('laneleads');
+  if (!rows) return;
+  const staged = leadStage(rows);
+  const n = (g) => staged.filter((r) => r.pay_group === g).length;
+  sel.replaceChildren(new Option('All pay (' + staged.length + ')', ''), new Option('Above average pay (' + n('above') + ')', 'above'), new Option('Below average pay (' + n('below') + ')', 'below'), new Option('No pay shown (' + n('none') + ')', 'none'));
+  sel.value = jh.f.leadPay || '';
+});
+
+dash.draw('leadNewSelect', (sel) => {
+  const rows = jh.okRows('laneleads');
+  if (!rows) return;
+  const staged = leadStage(rows);
+  sel.replaceChildren(new Option('All leads (' + staged.length + ')', ''), new Option('Added by the last scan only (' + staged.filter((r) => r.is_new).length + ')', '1'));
+  sel.value = jh.f.leadNew ? '1' : '';
+});
+
+dash.draw('leadSearchBox', (el) => { const v = jh.f.leadSearch || ''; if (el.value !== v) el.value = v; });
+
+const redrawLeads = () => { jh.pageReset('tbl-leads'); ['leadSearchBox', 'leadViewSelect', 'leadStatusSelect', 'leadOriginSelect', 'leadFamilySelect', 'leadNewSelect', 'leadAgeSelect', 'leadLevelSelect', 'leadsBody', 'leadsEmpty'].forEach((n) => dash.draw(n)); };
 
 const openLeads = document.getElementById('open-leads');
 if (openLeads) openLeads.addEventListener('click', () => { const b = document.querySelector('.jh-tab[data-tab="leads"]'); if (b) b.click(); });
@@ -305,23 +495,46 @@ dash.draw('leadsBody', (el) => {
   const pg = jh.paged(el, leadSorted(leadView(rows)), 25);
   const tr = d3.select(el).selectAll('tr').data(pg.rows, (r) => r.id).join('tr').attr('data-key', (r) => r.id).order();
   const cols = [
-    { f: 'found_label', cls: (v, r) => (r.is_new ? 'jh-ok' : null), widget: (td, r) => { td.textContent = addedLabel(r); } },
-    { f: 'age_days', cls: (v, r) => (r.age_group === 'stale' ? 'jh-bad' : (r.age_group === 'aging' ? 'jh-warn' : null)), widget: (td, r) => {
-      td.textContent = r.age_label || 'unknown';
+    { f: 'found_label', cls: (v, r) => (r.is_new ? 'jh-ok' : null), widget: (td, r) => {
+      td.replaceChildren();
+      td.appendChild(document.createTextNode(addedLabel(r)));
+      const age = document.createElement('div');
+      age.className = 'jh-help ' + (r.age_group === 'stale' ? 'jh-bad' : (r.age_group === 'aging' ? 'jh-warn' : ''));
+      age.textContent = 'Age: ' + (r.age_label || 'unknown');
+      td.appendChild(age);
       if (r.closed_on) {
         const d = document.createElement('div');
-        d.className = 'jh-help';
+        d.className = 'jh-help jh-bad';
         d.textContent = (r.lead_group === 'applied' ? 'posting closed ' : 'closed ') + r.closed_on;
         td.appendChild(d);
       }
+      const src = document.createElement('div');
+      src.className = 'jh-help';
+      if (r.repost) { const rp = document.createElement('div'); rp.className = 'jh-help jh-warn'; rp.textContent = 'Reposted: ' + (r.repost_note || 'this role was listed again under a new link'); td.appendChild(rp); }
+      src.textContent = 'From: ' + (r.origin_label || 'Earlier search') + (r.found_via ? ', ' + r.found_via : '');
+      td.appendChild(src);
     } },
     { f: 'company' }, { f: 'title' },
-    { f: 'origin', cls: (v, r) => (r.origin_group === 'nightly' ? 'jh-ok' : null), widget: (td, r) => {
+    { f: 'level', cls: (v, r) => (r.level_group === 'exec' ? 'jh-ok' : null), widget: (td, r) => {
       td.replaceChildren();
-      td.appendChild(document.createTextNode(r.origin_label || 'Earlier search'));
-      if (r.found_via) { const s = document.createElement('div'); s.className = 'jh-help'; s.textContent = r.found_via; td.appendChild(s); }
+      const b = document.createElement(r.level_group === 'exec' ? 'b' : 'span');
+      b.textContent = r.level_group === 'exec' ? 'Executive track' : 'Other level';
+      td.appendChild(b);
+      const s = document.createElement('div');
+      s.className = 'jh-help';
+      s.textContent = r.level_label;
+      td.appendChild(s);
     } },
-    { f: 'salary' }, { f: 'location' },
+    { f: 'salary', cls: (v, r) => (r.pay_group === 'above' ? 'jh-ok' : null), widget: (td, r) => {
+      td.replaceChildren();
+      td.appendChild(document.createTextNode(r.salary || 'not shown'));
+      if (r.pay_group !== 'above' && r.pay_group !== 'below') return;
+      const s = document.createElement(r.pay_group === 'above' ? 'b' : 'div');
+      s.className = 'jh-help';
+      s.style.display = 'block';
+      s.textContent = r.pay_cmp;
+      td.appendChild(s);
+    } }, { f: 'location' },
     { f: 'link', widget: (td, r) => {
       td.replaceChildren();
       if (!String(r.link || '').startsWith('https://')) { td.textContent = 'no link'; return; }
@@ -331,7 +544,6 @@ dash.draw('leadsBody', (el) => {
       td.appendChild(a);
     } },
     { f: 'status', cls: (v) => (v === 'Not checked' ? 'jh-warn' : null), widget: (td, r) => {
-      // A status picked here is saved as a leadstatus row, wins over every other source, and is copied into the project by tools/apply-manual-status.ps1.
       const opts = ['New', 'Reviewed', 'Planned', 'Applied', 'Interviewing', 'Offer', 'Rejected', 'Passed', 'Withdrawn'];
       if (opts.indexOf(r.status) < 0) opts.push(r.status);
       const sel = d3.select(td).selectAll('select').data([r]).join('select').attr('class', 'dash-select jh-mini').attr('aria-label', 'Status of ' + r.company + ', ' + r.title);
@@ -341,6 +553,74 @@ dash.draw('leadsBody', (el) => {
       d3.select(td).selectAll('div.jh-help').data(r.status_manual ? [r] : []).join('div').attr('class', 'jh-help').text('set by you');
     } },
     { f: 'score' },
+    { f: 'custom', cls: (v, r) => (typeof r.custom_gain === 'number' && r.custom_gain >= 5 ? 'jh-ok' : null), widget: (td, r) => {
+      td.textContent = r.custom_label || '';
+      td.title = r.custom_why || '';
+      // One link per file: the tailored resume, then the generic resume (the master of the lead's job type, from config/job-families.json).
+      const addLink = (r, linkText, pathText) => {
+      if (!r.custom_file) return;
+      const box = document.createElement('div');
+      box.className = 'jh-help';
+      const a = document.createElement('a');
+      const note = document.createElement('span');
+      if (r.custom_url) {
+        // The page runs in a sandboxed frame that blocks <a download>; files are offered through the downloads capability instead.
+        a.href = '#';
+        a.textContent = linkText;
+        a.title = r.custom_file;
+        a.addEventListener('click', async (e) => {
+          e.preventDefault();
+          if (a.dataset.busy) return;
+          a.dataset.busy = '1';
+          note.textContent = ' preparing...';
+          try {
+            const dl = (typeof claude !== 'undefined' && claude.use) ? await claude.use('downloads') : null;
+            if (!dl) { note.textContent = ' downloads are not available in this view; open the dashboard on claude.ai in a browser'; return; }
+            const res = await fetch(r.custom_url);
+            if (!res.ok) throw { code: 'fetch', message: 'file not found (' + res.status + ')' };
+            const blob = await res.blob();
+            note.textContent = ' confirm the save in the prompt';
+            await dl.save({ filename: r.custom_file, data: blob });
+            note.textContent = ' saved';
+          } catch (err) {
+            const code = err && err.code;
+            note.textContent = code === 'declined' ? ' save cancelled'
+              : code === 'rate_limited' ? ' another save prompt is open; try again in a moment'
+              : code === 'fetch' ? ' ' + err.message + '; ask Claude to re-upload this resume'
+              : ' download failed (' + (code || (err && err.message) || 'unknown') + ')';
+          } finally {
+            delete a.dataset.busy;
+            setTimeout(() => { if (note.textContent !== ' saved') return; note.textContent = ''; }, 4000);
+          }
+        });
+        box.appendChild(a);
+        box.appendChild(note);
+        td.appendChild(box);
+        return;
+      }
+      a.href = 'file:///' + encodeURI(String(r.custom_path || '').replace(/\\/g, '/'));
+      a.textContent = 'Copy path: ' + pathText;
+      a.title = r.custom_file + '. Not uploaded to the dashboard. Click to copy its full path, then paste it in File Explorer or the Open box in Word.';
+      a.addEventListener('click', (e) => {
+        e.preventDefault();
+        const txt = String(r.custom_path || '');
+        const fallback = () => { const t = document.createElement('textarea'); t.value = txt; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch (err) { /* ignore */ } t.remove(); };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).catch(fallback); else fallback();
+        note.textContent = ' path copied';
+        setTimeout(() => { note.textContent = ''; }, 2500);
+      });
+      box.appendChild(a);
+      box.appendChild(note);
+      td.appendChild(box);
+      };
+      // Offer only the file to use: the tailored resume when it is the recommendation ("Use custom", a gain of 5 points or more),
+      // the generic master when the tailored one is not needed (scored, gain under 5). Untested or missing files fall back to what exists.
+      const useCustom = !!r.custom_file && typeof r.custom_gain === 'number' && r.custom_gain >= 5;
+      const hasGeneric = !!r.generic_file && r.generic_file !== r.custom_file;
+      const skipCustom = typeof r.custom_gain === 'number' && r.custom_gain < 5 && hasGeneric;
+      if (!skipCustom) addLink(r, 'Download tailored resume', 'tailored resume');
+      if (!useCustom && hasGeneric) addLink({ custom_file: r.generic_file, custom_url: r.generic_url, custom_path: r.generic_path }, 'Download generic: ' + r.generic_name, 'generic ' + r.generic_name);
+    } },
     { f: 'risk', widget: riskCell },
     { f: 'note', cls: () => 'jh-long' }
   ];
@@ -353,60 +633,3 @@ dash.draw('leadsBody', (el) => {
     });
   pg.done();
 });
-
-// Hide pay (demo mode), for showing the dashboard to someone else. Starts OFF (pay shown); the button under the title turns it on and off.
-// It masks pay on the screen only: the Salary columns, the Average pay range tile, the Offers money columns and any dollar amount in lead
-// notes. The numbers are still in the page's data. Remove this block to take the feature out.
-(function () {
-  const root = document.querySelector('.jh');
-  if (!root) return;
-  jh.hidePay = false;
-  const PAY_FIELDS = ['salary', 'base_label', 'bonus_label', 'sign_on_label', 'first_year_label', 'range_label', 'equity_note'];
-  const SCOPES = ['#leads', '#panel-newleads', '#panel-offers', '#panel-lane', '#jh-take'];
-  const dash2 = String.fromCharCode(8211) + String.fromCharCode(8212);
-  const MONEY = new RegExp('\\$\\s?\\d[\\d,]*(?:\\.\\d+)?(?:\\s?[kKmM]{1,2}\\b)?(?:\\s?(?:-|to|and|[' + dash2 + '])\\s?\\$?\\s?\\d[\\d,]*(?:\\.\\d+)?(?:\\s?[kKmM]{1,2}\\b)?)?', 'g');
-  const MASK = '[pay hidden]';
-  const saved = new Map();
-  let queued = false;
-  const maskCell = (td) => {
-    if (td.textContent === MASK) return;
-    td.dataset.payOrig = td.textContent;
-    td.textContent = MASK;
-  };
-  const apply = () => {
-    queued = false;
-    if (!jh.hidePay) return;
-    root.querySelectorAll('table').forEach((t) => {
-      const idx = [];
-      Array.from(t.querySelectorAll('thead th')).forEach((h, i) => { if (PAY_FIELDS.indexOf(h.dataset.field) >= 0) idx.push(i); });
-      if (!idx.length) return;
-      t.querySelectorAll('tbody tr').forEach((tr) => { idx.forEach((i) => { if (tr.children[i]) maskCell(tr.children[i]); }); });
-    });
-    root.querySelectorAll('[data-field="pay_label"]').forEach(maskCell);
-    saved.forEach((v, n) => { if (!n.isConnected) saved.delete(n); });
-    SCOPES.forEach((sel) => {
-      root.querySelectorAll(sel).forEach((scope) => {
-        const w = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT, null);
-        const hits = [];
-        while (w.nextNode()) {
-          const n = w.currentNode;
-          const p = n.parentNode;
-          if (p && /^(SCRIPT|STYLE|TEXTAREA)$/.test(p.nodeName)) continue;
-          MONEY.lastIndex = 0;
-          if (MONEY.test(n.nodeValue)) hits.push(n);
-        }
-        hits.forEach((n) => { saved.set(n, n.nodeValue); MONEY.lastIndex = 0; n.nodeValue = n.nodeValue.replace(MONEY, MASK); });
-      });
-    });
-  };
-  const reveal = () => {
-    saved.forEach((v, n) => { if (n.isConnected) n.nodeValue = v; });
-    saved.clear();
-    root.querySelectorAll('[data-pay-orig]').forEach((td) => { td.textContent = td.dataset.payOrig; delete td.dataset.payOrig; });
-  };
-  const schedule = () => { if (jh.hidePay && !queued) { queued = true; requestAnimationFrame(apply); } };
-  dash.draw('payToggleLabel', (el) => { el.textContent = jh.hidePay ? 'Pay is hidden. Click to show it' : 'Hide pay'; });
-  const btn = document.getElementById('jh-hidepay');
-  if (btn) btn.addEventListener('click', () => { jh.hidePay = !jh.hidePay; if (jh.hidePay) apply(); else reveal(); dash.draw('payToggleLabel'); });
-  new MutationObserver(schedule).observe(root, { childList: true, subtree: true, characterData: true });
-})();

@@ -216,6 +216,76 @@ if (Test-RootPath 'reports/screen') {
 }
 Save-Rows 'screen' $screenRows
 if (Test-RootPath 'dashboard/outcomes.json') { Save-Rows 'outcomes' @((Read-RootJson 'dashboard/outcomes.json').outcomes) } else { Save-Rows 'outcomes' @() }
+# Saved custom resumes (tailored/best/index.json): file name and full path, so the Job leads board can point at each file.
+# Only names and paths go out; the resume text never does.
+$rfRows = @()
+if (Test-RootPath 'tailored/best/index.json') {
+    $bestIdx = Read-RootJson 'tailored/best/index.json'
+    $bestDirFull = (Join-Path $Root 'tailored/best').Replace('/', '\')
+    # dashboard/resume-uploads.json: file name -> /_blob url of the .docx uploaded to the dashboard (every file a lead links to, plus the job-type masters).
+    $upMap = $null
+    if (Test-RootPath 'dashboard/resume-uploads.json') { $upMap = (Read-RootJson 'dashboard/resume-uploads.json').uploads }
+    # master_for: the job types (config/job-families.json) whose master resume this file is, so a lead can offer its type's generic resume.
+    $masterFor = @{}
+    $defaultFamily = ''
+    if (Test-RootPath 'config/job-families.json') {
+        $famCfg = Read-RootJson 'config/job-families.json'
+        $defaultFamily = "$($famCfg.default_family)"
+        foreach ($fp in @($famCfg.families.PSObject.Properties)) {
+            $mf = "$($fp.Value.master_file)"
+            if (-not $mf) { continue }
+            $leaf = Split-Path -Leaf $mf
+            if (-not $masterFor.ContainsKey($leaf)) { $masterFor[$leaf] = @() }
+            $masterFor[$leaf] += $fp.Name
+        }
+    }
+    foreach ($bf in @($bestIdx.files)) {
+        if (-not $bf.file) { continue }
+        $upUrl = ''
+        if ($upMap) { $upProp = $upMap.PSObject.Properties["$($bf.file)"]; if ($upProp) { $upUrl = "$($upProp.Value)" } }
+        $mfor = ''
+        if ($masterFor.ContainsKey("$($bf.file)")) {
+            $fams = @($masterFor["$($bf.file)"])
+            if ($defaultFamily -and ($fams -contains $defaultFamily)) { $fams += 'default' }
+            $mfor = ($fams -join ',')
+        }
+        $rfRows += [pscustomobject][ordered]@{
+            id = "$($bf.file)"; file = "$($bf.file)"; company = "$($bf.company)"; title = "$($bf.title)"; version = "$($bf.version)"
+            lane = "$($bf.lane)"; score = $bf.score; built = "$($bf.built)"; status = "$($bf.status)"
+            path = (Join-Path $bestDirFull "$($bf.file)"); url = $upUrl; master_for = $mfor
+        }
+    }
+}
+Save-Rows 'resumefiles' $rfRows
+# Interviews (dashboard/interviews.json, written by tools/log-interview.ps1): role-only interviewer info; prep_ready says whether the prep plan file exists.
+$ivRows = @()
+if (Test-RootPath 'dashboard/interviews.json') {
+    foreach ($iv in @((Read-RootJson 'dashboard/interviews.json').interviews)) {
+        if (-not $iv.id) { continue }
+        $ivRows += [pscustomobject][ordered]@{
+            id = "$($iv.id)"; company = "$($iv.company)"; title = "$($iv.title)"; date = "$($iv.date)"; time = "$($iv.time)"; round = "$($iv.round)"
+            format = "$($iv.format)"; with_role = "$($iv.with_role)"; status = "$($iv.status)"; note = "$($iv.note)"
+            prep_ready = [bool]($iv.prep_file -and (Test-RootPath "$($iv.prep_file)")); debrief_done = [bool]($iv.debrief_file -and (Test-RootPath "$($iv.debrief_file)"))
+            prep_file = "$($iv.prep_file)"
+        }
+    }
+}
+if (-not $ivRows.Count) { $ivRows = @([pscustomobject][ordered]@{ id = '_none'; company = ''; title = ''; date = ''; time = ''; round = ''; format = ''; with_role = ''; status = ''; note = 'placeholder so the dataset keeps its columns; no interview is recorded'; prep_ready = $false; debrief_done = $false; prep_file = '' }) }
+Save-Rows 'interviews' $ivRows
+# Offers (dashboard/offers.json, written by tools/log-offer.ps1): money figures and dates only; equity is kept as the offer's own words.
+$ofRows = @()
+if (Test-RootPath 'dashboard/offers.json') {
+    foreach ($of in @((Read-RootJson 'dashboard/offers.json').offers)) {
+        if (-not $of.id) { continue }
+        $ofRows += [pscustomobject][ordered]@{
+            id = "$($of.id)"; company = "$($of.company)"; title = "$($of.title)"; status = "$($of.status)"; received_on = "$($of.received_on)"; deadline = "$($of.deadline)"
+            base = $of.base; bonus_pct = $of.bonus_pct; sign_on = $of.sign_on; first_year_cash = $of.first_year_cash; range_position_pct = $of.range_position_pct
+            posted_low = $of.posted_low; posted_high = $of.posted_high; equity_note = "$($of.equity_note)"; note = "$($of.note)"
+        }
+    }
+}
+if (-not $ofRows.Count) { $ofRows = @([pscustomobject][ordered]@{ id = '_none'; company = ''; title = ''; status = ''; received_on = ''; deadline = ''; base = $null; bonus_pct = $null; sign_on = $null; first_year_cash = $null; range_position_pct = $null; posted_low = $null; posted_high = $null; equity_note = ''; note = 'placeholder so the dataset keeps its columns; no offer is recorded' }) }
+Save-Rows 'offers' $ofRows
 $scoreOf = @{}
 foreach ($rv in $reviews) { $scoreOf[$rv.id] = $rv.score }
 $resRows = @()
@@ -256,4 +326,31 @@ foreach ($s in $stories) {
     }
 }
 Save-Rows 'stories' $stories
+
+# ---------- elevator speech per lane (dashboard/pitch.json, written by /elevator-pitch after the user approves it) ----------
+$bankNums = @{}
+foreach ($bt in $bankText.Values) { foreach ($n in (Get-Nums $bt)) { $bankNums[($n -replace ',', '')] = $true } }
+$piRows = @()
+if (Test-RootPath 'dashboard/pitch.json') {
+    foreach ($pi in @((Read-RootJson 'dashboard/pitch.json').pitches)) {
+        $speech = "$($pi.speech)".Trim()
+        if (-not $speech) { continue }
+        $piAll = "$($pi.audience) $speech $($pi.terms) $($pi.avoid)"
+        if ($piAll -match '[\w.+-]+@[\w-]+\.\w+' -or $piAll -match '\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}' -or $piAll -match 'linkedin\.com/in/') {
+            Write-Host "WARNING: pitch $($pi.lane) looks like it contains contact details, so it was not exported"
+            continue
+        }
+        foreach ($n in (Get-Nums $speech)) {
+            if (-not $bankNums.ContainsKey(($n -replace ',', ''))) { Write-Host "WARNING: pitch $($pi.lane) cites the number '$n', which is not in the bullet bank" }
+        }
+        $piWords = @($speech -split '\s+').Count
+        if ($piWords -gt 90) { Write-Host "WARNING: pitch $($pi.lane) is $piWords words; keep it under 90 (about 35 seconds spoken)" }
+        $piRows += [pscustomobject][ordered]@{
+            id = "$($pi.lane)"; lane = "$($pi.lane)"; audience = "$($pi.audience)"; speech = $speech; terms = "$($pi.terms)"; avoid = "$($pi.avoid)"
+            words = $piWords; updated = "$($pi.updated)"
+        }
+    }
+}
+if (-not $piRows.Count) { $piRows = @([pscustomobject][ordered]@{ id = '_none'; lane = ''; audience = ''; speech = ''; terms = ''; avoid = ''; words = 0; updated = '' }) }
+Save-Rows 'pitch' $piRows
 Write-Host "Exported to $exportDir"

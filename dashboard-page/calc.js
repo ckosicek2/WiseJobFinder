@@ -253,67 +253,6 @@ dash.calc('alljobs', {
   })
 });
 
-dash.calc('newleads', {
-  title: 'Apply next',
-  description: 'The five best-scoring leads in the lane being viewed that you have not managed yet: no status beyond New or Reviewed, and not scored below 40.',
-  inputs: ['laneleads'],
-  fn: (leads) => leads
-    .filter((x) => x.lead_group === 'todo' && x.age_group !== 'stale' && typeof x.score === 'number' && x.score >= 40)
-    .sort((a, b) => b.score - a.score || a.order - b.order)
-    .slice(0, 5)
-});
-
-dash.calc('overview', {
-  title: 'Lead pipeline at a glance',
-  description: 'Counts for the lane being viewed: leads not yet managed, leads kicked out by a score below 40, leads rejected by the company, leads applied or further along, the leads pulled by the last search, and the average pay range of the leads that state pay.',
-  inputs: ['laneleads'],
-  fn: (leads) => {
-    const nums = (s) => (String(s || '').match(/\d[\d,]*(?:\.\d+)?\s*[kK]?/g) || []).map((x) => {
-      const k = /[kK]\s*$/.test(x);
-      const v = Number(x.replace(/[^\d.]/g, ''));
-      return k ? v * 1000 : v;
-    }).filter((v) => v >= 1000);
-    const isNotQ = (x) => typeof x.score === 'number' && x.score < 40;
-    const active = leads.filter((x) => !isNotQ(x));
-    const pays = leads.map((x) => nums(x.salary)).filter((n) => n.length);
-    const avg = (a) => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : null);
-    const lo = avg(pays.map((n) => Math.min.apply(null, n)));
-    const hi = avg(pays.map((n) => Math.max.apply(null, n)));
-    const k = (v) => '$' + Math.round(v / 1000) + 'K';
-    return [{
-      leads_all: leads.length,
-      leads_active: active.length,
-      leads_todo: active.filter((x) => x.lead_group === 'todo').length,
-      leads_notq: leads.filter(isNotQ).length,
-      leads_applied: leads.filter((x) => x.lead_group === 'applied').length,
-      leads_rejected: leads.filter((x) => x.status === 'Rejected').length,
-      leads_new: leads.filter((x) => x.is_new).length,
-      leads_applied_closed: leads.filter((x) => x.lead_group === 'applied' && x.closed_on).length,
-      leads_stale: active.filter((x) => x.lead_group === 'todo' && x.age_group === 'stale').length,
-      new_day: (leads.find((x) => x.is_new) || {}).found || 'none yet',
-      pay_n: pays.length,
-      pay_label: lo === null ? 'not shown' : k(lo) + ' to ' + k(hi)
-    }];
-  }
-});
-
-dash.calc('leadsperday', {
-  title: 'Leads added per day',
-  description: 'How many leads went on the board each day in the lane being viewed (the last 10 days that have leads), split by how they were found.',
-  inputs: ['laneleads'],
-  fn: (leads) => {
-    const by = {};
-    leads.forEach((x) => {
-      const d = String(x.found || '').slice(0, 10);
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
-      const r = by[d] = by[d] || { day: d, nightly: 0, you: 0, search: 0, total: 0 };
-      r[x.origin_group] += 1;
-      r.total += 1;
-    });
-    return Object.keys(by).sort().slice(-10).reverse().map((d) => by[d]);
-  }
-});
-
 dash.calc('jobprogress', {
   title: 'Jobs scored on more than one resume version',
   description: 'Only jobs in the lane being viewed that were scored on at least two different resume versions, with the first and the latest score. This is the only fair way to see whether resume changes helped, because every job is scored against the same requirements each time.',
@@ -349,18 +288,6 @@ dash.calc('scoredist', {
       const n = mine.filter((x) => x.score >= b[1] && x.score < b[2]).length;
       return { band: b[0], jobs: n, pct: Math.round(n / mine.length * 100), good: b[1] >= 60 };
     });
-  }
-});
-
-dash.calc('scoreshare', {
-  title: 'Share of jobs scoring 60 or higher',
-  description: 'Of the scored jobs in the lane being viewed, each counted once at its score on the lane current resume (or its latest run), how many score 60 or higher and what share that is.',
-  inputs: ['alljobs', 'judged'],
-  fn: (jobs, judged) => {
-    const lane = (judged[0] || {}).lane;
-    const mine = jobs.filter((x) => x.lane === lane && typeof x.score === 'number');
-    const good = mine.filter((x) => x.score >= 60).length;
-    return [{ good_n: good, scored_n: mine.length, share_label: mine.length ? Math.round(good / mine.length * 100) + '%' : 'not yet' }];
   }
 });
 
@@ -442,6 +369,18 @@ dash.calc('rewritegain', {
   }
 });
 
+dash.calc('scoreshare', {
+  title: 'Share of jobs scoring 60 or higher',
+  description: 'Of the scored jobs in the lane being viewed, each counted once at its score on the lane current resume (or its latest run), how many score 60 or higher and what share that is.',
+  inputs: ['alljobs', 'judged'],
+  fn: (jobs, judged) => {
+    const lane = (judged[0] || {}).lane;
+    const mine = jobs.filter((x) => x.lane === lane && typeof x.score === 'number');
+    const good = mine.filter((x) => x.score >= 60).length;
+    return [{ good_n: good, scored_n: mine.length, share_label: mine.length ? Math.round(good / mine.length * 100) + '%' : 'not yet' }];
+  }
+});
+
 dash.calc('laneview', {
   title: 'How the viewed lane is read',
   description: 'The perspective, what decides the score, resume rules and next steps for the lane being viewed. Nothing from the other lane is shown.',
@@ -462,6 +401,157 @@ dash.calc('storyview', {
   }
 });
 
+dash.calc('followups', {
+  title: 'Follow-ups due on applications',
+  description: 'For each application in the lane being viewed that is still open, how many days it has been since you applied (or since the last reply) and what to do next. Cadence: a first follow-up from day 7 with no reply, a second from day 14, and treat it as ghosted from day 21; after a reply, check in after 5 days of silence. Days come from the applied and reply days you told Claude; a blank day cannot be timed.',
+  inputs: ['outcomes', 'lanejobs'],
+  fn: (outcomes, jobs) => {
+    const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const isDay = (d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ''));
+    const dayN = (d) => { const p = String(d).split('-').map(Number); return Date.UTC(p[0], p[1] - 1, p[2]); };
+    const t = new Date();
+    const today = Date.UTC(t.getFullYear(), t.getMonth(), t.getDate());
+    const inLane = (o) => jobs.some((j) => norm(j.company) === norm(o.company) && norm(j.title) === norm(o.title));
+    const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '');
+    return outcomes.filter(inLane).map((o) => {
+      const stage = o.stage || 'No reply';
+      const ref = String(o.referral || 'unknown');
+      const row = { id: o.company + '|' + o.title, company: o.company, title: o.title, applied_on: o.applied_on || '', stage: stage, referral_label: cap(ref), days: null, days_label: '', action: '', urgency: '', rank: 9 };
+      if (stage === 'Rejected' || stage === 'Offer') { row.action = stage === 'Offer' ? 'Offer: see the offer notes' : 'Closed by the company'; row.urgency = 'Done'; row.rank = 8; return row; }
+      const replied = stage !== 'No reply';
+      const base = replied && isDay(o.response_on) ? o.response_on : (isDay(o.applied_on) ? o.applied_on : '');
+      if (!base) { row.action = 'Tell Claude the day you applied so this can be timed'; row.urgency = 'Add day'; row.rank = 5; return row; }
+      const days = Math.round((today - dayN(base)) / 86400000);
+      row.days = days;
+      row.days_label = days + (days === 1 ? ' day' : ' days') + (replied ? ' since the last reply' : ' since you applied');
+      const nudge = ref === 'yes' ? ' Ask your referral contact to nudge it too.' : '';
+      if (!replied) {
+        if (days < 7) { row.action = 'Wait. First follow-up from day 7 (in ' + (7 - days) + (7 - days === 1 ? ' day).' : ' days).'); row.urgency = 'Wait'; row.rank = 4; }
+        else if (days < 14) { row.action = 'Send a short first follow-up to the recruiter or hiring manager.' + nudge; row.urgency = 'Do now'; row.rank = 0; }
+        else if (days < 21) { row.action = 'Second follow-up is due.' + nudge; row.urgency = 'Do now'; row.rank = 1; }
+        else { row.action = 'No reply in 3 weeks. Treat it as ghosted: keep it open only if you have a contact, otherwise move on.' + nudge; row.urgency = 'Ghosted'; row.rank = 3; }
+      } else {
+        if (days >= 14) { row.action = 'Quiet for ' + days + ' days after your last contact. Check in.'; row.urgency = 'Do now'; row.rank = 0; }
+        else if (days >= 5) { row.action = 'Send a thank-you or a short check-in.'; row.urgency = 'Soon'; row.rank = 2; }
+        else { row.action = 'Wait. Check in after 5 days of silence.'; row.urgency = 'Wait'; row.rank = 4; }
+      }
+      return row;
+    }).sort((a, b) => a.rank - b.rank || (b.days === null ? -1 : b.days) - (a.days === null ? -1 : a.days));
+  }
+});
+
+dash.calc('followupmeta', {
+  title: 'How many follow-ups are due',
+  description: 'Counts of open applications that need a follow-up now, are likely ghosted, or cannot be timed because the applied day is missing, in the lane being viewed.',
+  inputs: ['followups'],
+  fn: (rows) => [{
+    due_n: rows.filter((r) => r.urgency === 'Do now').length,
+    soon_n: rows.filter((r) => r.urgency === 'Soon').length,
+    ghost_n: rows.filter((r) => r.urgency === 'Ghosted').length,
+    nodate_n: rows.filter((r) => r.urgency === 'Add day').length,
+    open_n: rows.filter((r) => r.urgency !== 'Done').length
+  }]
+});
+
+dash.calc('funnelstats', {
+  title: 'What happened after you applied',
+  description: 'For applications in the lane being viewed: how many got any reply, how many reached a recruiter screen or beyond, and how many were rejected, split by referral, match score band and screen-risk rating, with the median days to a reply. Counts are shown as they are; below 10 applications a group is marked too few to read, so no pattern should be drawn from it yet.',
+  inputs: ['outcomes', 'lanejobs', 'alljobs', 'screen'],
+  fn: (outcomes, jobs, alljobs, screen) => {
+    const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const isDay = (d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ''));
+    const dayN = (d) => { const p = String(d).split('-').map(Number); return Date.UTC(p[0], p[1] - 1, p[2]); };
+    const startsW = (a, b) => !!a && !!b && (a === b || a.indexOf(b + ' ') === 0 || b.indexOf(a + ' ') === 0);
+    const mine = outcomes.filter((o) => jobs.some((j) => norm(j.company) === norm(o.company) && norm(j.title) === norm(o.title)));
+    const advanced = ['Recruiter screen', 'Interview', 'Final round', 'Offer'];
+    const scoreOf = (o) => { const a = alljobs.find((x) => norm(x.job) === norm(o.company + ' ' + o.title) || norm(x.job).indexOf(norm(o.company)) === 0 && startsW(norm(String(x.job).split(' - ').slice(1).join(' - ')), norm(o.title))); return a && typeof a.score === 'number' ? a.score : null; };
+    const riskOf = (o) => { const s = screen.find((q) => startsW(norm(q.company), norm(o.company)) && startsW(norm(q.title), norm(o.title))); return s ? s.overall : ''; };
+    const groups = [
+      ['All applications', () => true],
+      ['With a referral', (o) => o.referral === 'yes'],
+      ['No referral', (o) => o.referral === 'no'],
+      ['Referral not known', (o) => !o.referral || o.referral === 'unknown'],
+      ['Match score 80 and up', (o) => { const s = scoreOf(o); return s !== null && s >= 80; }],
+      ['Match score 70 to 79', (o) => { const s = scoreOf(o); return s !== null && s >= 70 && s < 80; }],
+      ['Match score below 70', (o) => { const s = scoreOf(o); return s !== null && s < 70; }],
+      ['Screen risk high', (o) => riskOf(o) === 'high'],
+      ['Screen risk medium', (o) => riskOf(o) === 'medium'],
+      ['Screen risk low', (o) => riskOf(o) === 'low']
+    ];
+    return groups.map((g) => {
+      const set = mine.filter(g[1]);
+      const replied = set.filter((o) => o.stage && o.stage !== 'No reply');
+      const adv = set.filter((o) => advanced.indexOf(o.stage) >= 0);
+      const rej = set.filter((o) => o.stage === 'Rejected');
+      const lat = set.filter((o) => isDay(o.applied_on) && isDay(o.response_on)).map((o) => Math.round((dayN(o.response_on) - dayN(o.applied_on)) / 86400000)).sort((a, b) => a - b);
+      const med = lat.length ? (lat.length % 2 ? lat[(lat.length - 1) / 2] : (lat[lat.length / 2 - 1] + lat[lat.length / 2]) / 2) : null;
+      const pct = (k) => (set.length ? k + ' of ' + set.length + ' (' + Math.round(k / set.length * 100) + '%)' : '0');
+      return { id: g[0], group: g[0], n: set.length, replied: replied.length, replied_label: pct(replied.length), advanced_label: pct(adv.length), rejected_label: pct(rej.length), waiting: set.filter((o) => !o.stage || o.stage === 'No reply').length, median_days: med === null ? 'not enough dates' : med + (med === 1 ? ' day' : ' days'), reading: set.length === 0 ? 'No applications' : (set.length < 10 ? 'Too few to read' : 'Directional only') };
+    }).filter((r) => r.n > 0 || r.group === 'All applications');
+  }
+});
+
+dash.calc('interviewview', {
+  title: 'Interviews for the lane being viewed',
+  description: 'Interviews you recorded for jobs in the lane being viewed: upcoming first (soonest first), then past ones (latest first), with how many days away each is and whether a prep plan and a debrief exist. Interviewer names are never stored, only their role.',
+  inputs: ['interviews', 'lanejobs'],
+  fn: (interviews, jobs) => {
+    const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const dayN = (d) => { const p = String(d).split('-').map(Number); return Date.UTC(p[0], p[1] - 1, p[2]); };
+    const t = new Date();
+    const today = Date.UTC(t.getFullYear(), t.getMonth(), t.getDate());
+    return interviews.filter((i) => jobs.some((j) => norm(j.company) === norm(i.company) && norm(j.title) === norm(i.title))).map((i) => {
+      const ok = /^\d{4}-\d{2}-\d{2}$/.test(String(i.date || ''));
+      const d = ok ? Math.round((dayN(i.date) - today) / 86400000) : null;
+      const upcoming = i.status === 'scheduled' && d !== null && d >= 0;
+      let when = i.date || '';
+      if (d !== null) when = i.date + (i.time ? ' ' + i.time : '') + (d === 0 ? ' (today)' : (d === 1 ? ' (tomorrow)' : (d > 1 ? ' (in ' + d + ' days)' : ' (' + (-d) + (d === -1 ? ' day ago)' : ' days ago)'))));
+      return {
+        id: i.id, company: i.company, title: i.title, when_label: when, round: i.round, format: i.format, with_role: i.with_role,
+        status_label: i.status === 'scheduled' && d !== null && d < 0 ? 'scheduled (date passed: mark it done)' : i.status,
+        prep_label: i.prep_ready ? 'Prep plan ready' : (upcoming ? 'No prep yet: ask Claude to run /interview-prep' : 'No prep plan'),
+        debrief_label: i.debrief_done ? 'Debrief written' : (i.status === 'done' ? 'Not yet: ask Claude for a debrief' : ''),
+        upcoming: upcoming, days: d, note: i.note,
+        sort_key: (upcoming ? '0' : '1') + (upcoming ? String(1000000 + d).slice(-7) : String(1000000 - (d === null ? 0 : d)).slice(-7))
+      };
+    }).sort((a, b) => a.sort_key.localeCompare(b.sort_key));
+  }
+});
+
+dash.calc('interviewmeta', {
+  title: 'Next interview',
+  description: 'The next scheduled interview in the lane being viewed and how far away it is, or a note that none is booked.',
+  inputs: ['interviewview'],
+  fn: (rows) => {
+    const next = rows.filter((r) => r.upcoming).sort((a, b) => a.days - b.days)[0];
+    return [{ next_label: next ? next.company + ', ' + (next.round || 'interview') + ': ' + next.when_label + (next.prep_label.indexOf('ready') >= 0 ? '' : '. No prep plan yet') : 'none booked', upcoming_n: rows.filter((r) => r.upcoming).length }];
+  }
+});
+
+dash.calc('offerview', {
+  title: 'Offers for the lane being viewed',
+  description: 'Offers you recorded for jobs in the lane being viewed: base, first-year cash (base plus bonus plus sign-on, computed by tools/log-offer.ps1, never by a model), where the base sits inside the posted range, and the response deadline. Equity is shown in the offer words and is not in the first-year figure.',
+  inputs: ['offers', 'lanejobs'],
+  fn: (offers, jobs) => {
+    const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const startsW = (a, b) => !!a && !!b && (a === b || a.indexOf(b + ' ') === 0 || b.indexOf(a + ' ') === 0);
+    const dayN = (d) => { const p = String(d).split('-').map(Number); return Date.UTC(p[0], p[1] - 1, p[2]); };
+    const t = new Date();
+    const today = Date.UTC(t.getFullYear(), t.getMonth(), t.getDate());
+    const money = (v) => (v === null || v === undefined || v === '' ? 'not stated' : '$' + Math.round(Number(v)).toLocaleString('en-US'));
+    return offers.filter((o) => jobs.some((j) => startsW(norm(j.company), norm(o.company)) && startsW(norm(j.title), norm(o.title)))).map((o) => {
+      let dl = o.deadline || 'not stated';
+      if (/^\d{4}-\d{2}-\d{2}$/.test(String(o.deadline || ''))) { const d = Math.round((dayN(o.deadline) - today) / 86400000); dl = o.deadline + (d < 0 ? ' (passed)' : (d === 0 ? ' (today)' : ' (' + d + (d === 1 ? ' day left)' : ' days left)'))); }
+      return {
+        id: o.id, company: o.company, title: o.title, status: o.status, base_label: money(o.base), first_year_label: money(o.first_year_cash),
+        bonus_label: o.bonus_pct === null || o.bonus_pct === undefined || o.bonus_pct === '' ? 'not stated' : o.bonus_pct + '%', sign_on_label: money(o.sign_on),
+        range_label: o.range_position_pct === null || o.range_position_pct === undefined ? 'not computed' : o.range_position_pct + '% of the way up the posted range',
+        deadline_label: dl, equity_note: o.equity_note || 'not stated'
+      };
+    });
+  }
+});
+
 dash.calc('newleadsmeta', {
   title: 'New leads from the latest nightly scan',
   description: 'The date of the most recent nightly scan, and how many leads it found that scored 40 or more (or are not scored yet), in the lane being viewed and in the other lane.',
@@ -470,7 +560,7 @@ dash.calc('newleadsmeta', {
     const lane = (judged[0] || {}).lane;
     const dates = leads.filter((x) => x.origin === 'Nightly scan' && x.found).map((x) => String(x.found)).sort();
     const latest = dates.length ? dates[dates.length - 1] : '';
-    const fresh = leads.filter((x) => latest && String(x.found) === latest && !(typeof x.score === 'number' && x.score < 40));
+    const fresh = leads.filter((x) => latest && String(x.found) === latest && !x.exclusion && !(typeof x.score === 'number' && x.score < 40));
     return [{
       latest: latest,
       mine_n: fresh.filter((x) => x.lane === lane).length,
@@ -481,17 +571,124 @@ dash.calc('newleadsmeta', {
   }
 });
 
+dash.calc('newleads', {
+  title: 'Apply next',
+  description: 'The five best-scoring leads in the lane being viewed that you have not managed yet: no status beyond New or Reviewed, not set aside as a developer role, and not scored below 40.',
+  inputs: ['laneleads'],
+  fn: (leads) => leads
+    .filter((x) => x.lead_group === 'todo' && !x.exclusion && x.age_group !== 'stale' && typeof x.score === 'number' && x.score >= 40)
+    .sort((a, b) => b.score - a.score || a.order - b.order)
+    .slice(0, 5)
+});
+
+dash.calc('overview', {
+  title: 'Lead pipeline at a glance',
+  description: 'Counts for the lane being viewed: leads not yet managed, leads kicked out by a score below 40, leads set aside as developer roles, leads rejected by the company, leads applied or further along, the average pay range of the leads that state pay, and how many leads pay above and below the average midpoint.',
+  inputs: ['laneleads', 'leads'],
+  fn: (leads, allLeads) => {
+    const nums = (s) => (String(s || '').match(/\d[\d,]*(?:\.\d+)?\s*[kK]?/g) || []).map((x) => {
+      const k = /[kK]\s*$/.test(x);
+      const v = Number(x.replace(/[^\d.]/g, ''));
+      return k ? v * 1000 : v;
+    }).filter((v) => v >= 1000);
+    const isDev = (x) => x.exclusion === 'developer';
+    const isNotQ = (x) => !isDev(x) && typeof x.score === 'number' && x.score < 40;
+    const active = leads.filter((x) => !isDev(x) && !isNotQ(x));
+    const pays = leads.map((x) => nums(x.salary)).filter((n) => n.length);
+    const avg = (a) => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : null);
+    const lo = avg(pays.map((n) => Math.min.apply(null, n)));
+    const hi = avg(pays.map((n) => Math.max.apply(null, n)));
+    const k = (v) => '$' + Math.round(v / 1000) + 'K';
+    return [{
+      leads_all: leads.length,
+      leads_active: active.length,
+      leads_todo: active.filter((x) => x.lead_group === 'todo').length,
+      leads_notq: leads.filter(isNotQ).length,
+      leads_devx: leads.filter(isDev).length,
+      leads_applied: leads.filter((x) => x.lead_group === 'applied').length,
+      leads_rejected: leads.filter((x) => x.status === 'Rejected').length,
+      leads_new: leads.filter((x) => x.is_new).length,
+      leads_applied_closed: leads.filter((x) => x.lead_group === 'applied' && x.closed_on).length,
+      leads_stale: active.filter((x) => x.lead_group === 'todo' && x.age_group === 'stale').length,
+      leads_lost: leads.filter((x) => !isDev(x) && (isNotQ(x) || x.status === 'Closed')).length,
+      leads_missed: leads.filter((x) => x.status === 'Closed').length,
+      leads_missed_good: leads.filter((x) => x.status === 'Closed' && typeof x.score === 'number' && x.score >= 70).length,
+      leads_missed_all: allLeads.filter((x) => x.status === 'Closed').length,
+      new_day: (leads.find((x) => x.is_new) || {}).found || 'none yet',
+      pay_n: pays.length,
+      pay_label: lo === null ? 'not shown' : k(lo) + ' to ' + k(hi),
+      pay_avg_label: lo === null ? 'not shown' : k((lo + hi) / 2),
+      pay_above: leads.filter((x) => x.pay_group === 'above').length,
+      pay_below: leads.filter((x) => x.pay_group === 'below').length
+    }];
+  }
+});
+
+dash.calc('leadsperday', {
+  title: 'Leads added per day',
+  description: 'How many leads went on the board each day in the lane being viewed (the last 10 days that have leads), split by how they were found.',
+  inputs: ['laneleads'],
+  fn: (leads) => {
+    const by = {};
+    leads.forEach((x) => {
+      const d = String(x.found || '').slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+      const r = by[d] = by[d] || { day: d, nightly: 0, you: 0, search: 0, total: 0 };
+      r[x.origin_group] += 1;
+      r.total += 1;
+    });
+    return Object.keys(by).sort().slice(-10).reverse().map((d) => by[d]);
+  }
+});
+
 dash.calc('laneleads', {
   title: 'Job leads for this lane',
   description: 'Roles found by search in your target area or remote, for the lane being viewed, newest first and best score first within a day. Leads from the latest nightly scan are marked NEW. Each lead shows the date it was added, and its status is taken from your tracker when the same job was reviewed there, so a job you applied for always shows as applied. Nothing from the other lane is shown.',
-  inputs: ['leads', 'judged', 'newleadsmeta', 'jobs', 'leadstatus', 'screen'],
-  fn: (leads, judged, meta, jobs, leadstatus, screen) => {
+  inputs: ['leads', 'judged', 'newleadsmeta', 'jobs', 'leadstatus', 'screen', 'reviews', 'resumefiles'],
+  fn: (leads, judged, meta, jobs, leadstatus, screen, reviews, resumefiles) => {
+    const fileFor = (x) => {
+      const hits = resumefiles.filter((f) => startsW(nrm2(f.company), nrm2(x.company)) && (nrm2(f.title) === nrm2(x.title) || startsW(nrm2(f.title), nrm2(x.title))));
+      if (!hits.length) return { custom_file: '', custom_path: '', custom_url: '' };
+      const best = hits.slice().sort((a, b) => String(b.built || '').localeCompare(String(a.built || '')) || String(b.version || '').localeCompare(String(a.version || '')))[0];
+      return { custom_file: best.file, custom_path: best.path, custom_url: best.url || '' };
+    };
+    // Generic resume: the master resume of the lead's job type (resumefiles rows carry master_for, from config/job-families.json).
+    const masterName = (f) => String(f || '').replace(/^.* - Resume - Master - /, '').replace(/\.docx$/i, '');
+    const genericFor = (x) => {
+      const none = { generic_file: '', generic_url: '', generic_path: '', generic_name: '', generic_family: '' };
+      if (x.lane === 'ic') return none;
+      const fam = String(x.family || '');
+      const has = (f, k) => String(f.master_for || '').split(',').indexOf(k) >= 0;
+      const m = (fam && resumefiles.find((f) => has(f, fam))) || resumefiles.find((f) => has(f, 'default'));
+      if (!m) return none;
+      return { generic_file: m.file, generic_url: m.url || '', generic_path: m.path || '', generic_name: masterName(m.file), generic_family: (fam && has(m, fam)) ? fam : 'default' };
+    };
     const latest = (meta[0] || {}).latest;
     const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
     const nrm2 = (s) => norm(String(s || '').replace(/&/g, ' and '));
     const startsW = (a, b) => !!a && !!b && (a === b || a.indexOf(b + ' ') === 0 || b.indexOf(a + ' ') === 0);
     const capR = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '');
     const screenFor = (x) => screen.find((q) => startsW(nrm2(q.company), nrm2(x.company)) && nrm2(q.title) === nrm2(x.title)) || screen.find((q) => startsW(nrm2(q.company), nrm2(x.company)) && startsW(nrm2(q.title), nrm2(x.title))) || null;
+    const levelOf = (t) => {
+      const s = String(t || '').toLowerCase();
+      if (/\b(chief|evp|svp)\b|executive vice president|senior vice president|\bvice president\b|\bvp\b/.test(s)) return { level_label: 'VP and above', level_group: 'exec', level_rank: 0 };
+      if (/\bavp\b|assistant vice president/.test(s)) return { level_label: 'AVP', level_group: 'exec', level_rank: 1 };
+      if (/\bmanaging director\b/.test(s)) return { level_label: 'Managing Director', level_group: 'exec', level_rank: 2 };
+      if (/\bhead of\b|^head\b/.test(s)) return { level_label: 'Head of', level_group: 'exec', level_rank: 3 };
+      if (/director/.test(s)) return { level_label: 'Director', level_group: 'exec', level_rank: 4 };
+      return { level_label: 'Manager, lead or principal', level_group: 'other', level_rank: 6 };
+    };
+    const draftKey = (r) => { const j = String(r.job || ''); const i = j.indexOf(' - '); return i < 0 ? ['', nrm2(j)] : [nrm2(j.slice(0, i)), nrm2(j.slice(i + 3))]; };
+    const customOf = (x) => {
+      if (x.lane === 'ic') return { custom_label: 'IC build already used', custom_gain: null, custom_why: 'This lead is scored on the hands-on resume built for it, so there is no separate generic score to compare.' };
+      if (typeof x.score !== 'number') return { custom_label: 'Not scored', custom_gain: null, custom_why: 'The lead has no score yet.' };
+      const ds = reviews.filter((r) => r.kind === 'draft' && r.lane === x.lane && typeof r.score === 'number' && (() => { const k = draftKey(r); return startsW(k[0], nrm2(x.company)) && (k[1] === nrm2(x.title) || startsW(k[1], nrm2(x.title))); })());
+      if (!ds.length) return { custom_label: 'Not tested', custom_gain: null, custom_why: 'No custom resume has been built and scored for this lead yet. Ask Claude to build one to see whether it gains 5 points or more.' };
+      const best = ds.reduce((a, b) => (b.score > a.score ? b : a));
+      const gain = Math.round((best.score - x.score) * 10) / 10;
+      const sign = gain > 0 ? '+' : '';
+      return { custom_label: gain >= 5 ? 'Use custom (+' + gain + ')' : 'Resume file is fine (' + sign + gain + ')', custom_gain: gain, custom_why: 'Best custom build scored ' + best.score + (best.resume_name ? ' (' + best.resume_name + ')' : '') + ' against ' + x.score + ' on your resume. Use the custom resume when it gains 5 points or more.' };
+    };
     const urlKey = (u) => String(u || '').split('?')[0].replace(/\/+$/, '').toLowerCase();
     const appliedSet = ['Applied', 'Interviewing', 'Offer', 'Rejected', 'Withdrawn'];
     const passedSet = ['Passed', 'Closed'];
@@ -507,7 +704,22 @@ dash.calc('laneleads', {
       const basis = posted === null ? ' since added' : (x.posted_basis === 'estimated' ? ' (estimated)' : '');
       return { age_days: days, age_group: group, age_label: (days === 0 ? 'today' : days + (days === 1 ? ' day' : ' days')) + basis + (group === 'stale' ? ', stale' : (group === 'aging' ? ', aging' : '')) };
     };
-    return leads.filter((x) => x.lane === (judged[0] || {}).lane)
+    const payNums = (s) => (String(s || '').match(/\d[\d,]*(?:\.\d+)?\s*[kK]?/g) || []).map((v) => { const kk = /[kK]\s*$/.test(v); const n = Number(v.replace(/[^\d.]/g, '')); return kk ? n * 1000 : n; }).filter((n) => n >= 1000);
+    const payK = (v) => '$' + Math.round(v / 1000) + 'K';
+    // Pay against the lane's average: each lead's midpoint ((low + high) / 2 of the pay it states) against the average midpoint of every
+    // lead in this lane that states pay (the same leads as the Average pay range tile). No pay stated = 'none'.
+    const payCompare = (rows) => {
+      const mids = rows.map((x) => { const n = payNums(x.salary); return n.length ? (Math.min.apply(null, n) + Math.max.apply(null, n)) / 2 : null; });
+      const have = mids.filter((m) => m !== null);
+      const avg = have.length ? have.reduce((s, v) => s + v, 0) / have.length : null;
+      return rows.map((x, i) => {
+        const m = mids[i];
+        if (m === null || avg === null) return Object.assign({}, x, { pay_mid: null, pay_avg: avg, pay_group: 'none', pay_cmp: 'No pay shown' });
+        const g = m >= avg ? 'above' : 'below';
+        return Object.assign({}, x, { pay_mid: m, pay_avg: avg, pay_group: g, pay_cmp: (g === 'above' ? 'Above' : 'Below') + ' average by ' + payK(Math.abs(m - avg)) + ' (midpoint ' + payK(m) + ' vs ' + payK(avg) + ')' });
+      });
+    };
+    return payCompare(leads.filter((x) => x.lane === (judged[0] || {}).lane)
       .map((x) => {
         const job = jobs.find((q) => (urlKey(q.url) && urlKey(q.url) === urlKey(x.link)) || (norm(q.company) === norm(x.company) && norm(q.title) === norm(x.title)));
         const man = leadstatus.find((m) => m.id === x.id && m.status);
@@ -518,9 +730,9 @@ dash.calc('laneleads', {
         const sc = screenFor(x);
         const risk = sc ? capR(sc.overall) : 'Not checked';
         const riskWhy = sc ? [].concat(sc.reasons || []).join(' | ') : 'No screen-risk check has been run for this lead yet.';
-        return Object.assign({}, x, { status: status, status_manual: !!man, lead_group: group, origin_group: og, origin_label: ol, risk: risk, risk_rank: sc ? ({ high: 0, medium: 1, low: 2 }[sc.overall] === undefined ? 3 : { high: 0, medium: 1, low: 2 }[sc.overall]) : 4, risk_why: riskWhy, risk_referral: !!(sc && sc.referral) });
+        return Object.assign({}, x, { status: status, status_manual: !!man, lead_group: group, origin_group: og, origin_label: ol, risk: risk, risk_rank: sc ? ({ high: 0, medium: 1, low: 2 }[sc.overall] === undefined ? 3 : { high: 0, medium: 1, low: 2 }[sc.overall]) : 4, risk_why: riskWhy, risk_referral: !!(sc && sc.referral) }, levelOf(x.title), customOf(x), fileFor(x), genericFor(x));
       })
       .map((x) => Object.assign({}, x, { is_new: !!latest && String(x.found) === latest, found_label: (latest && String(x.found) === latest ? 'NEW ' : '') + (x.found || '') }, ageOf(x)))
-      .sort((a, b) => String(b.found || '').localeCompare(String(a.found || '')) || (typeof b.score === 'number' ? b.score : -1) - (typeof a.score === 'number' ? a.score : -1) || a.order - b.order);
+      .sort((a, b) => String(b.found || '').localeCompare(String(a.found || '')) || (typeof b.score === 'number' ? b.score : -1) - (typeof a.score === 'number' ? a.score : -1) || a.order - b.order));
   }
 });
