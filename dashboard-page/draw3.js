@@ -1,4 +1,16 @@
 const jh = window.jh;
+
+// Pay values are drawn inside a .jh-pay box. Hide pay sets the class jh-nopay on the page and app.css hides what is in the box,
+// so a table that is redrawn while pay is hidden never shows it. Draw any new pay value with payBox or payCell.
+const payBox = (td) => {
+  const w = document.createElement('div');
+  const v = document.createElement('div');
+  w.className = 'jh-pay';
+  w.appendChild(v);
+  td.replaceChildren(w);
+  return v;
+};
+const payCell = (f) => (td, r) => { const v = r[f]; payBox(td).textContent = (v === null || v === undefined) ? '' : String(v); };
 const splitBar = (s) => String(s || '').split(' | ').map((x) => x.trim()).filter((x) => x);
 const splitComma = (s) => String(s || '').split(',').map((x) => x.trim()).filter((x) => x);
 const isNotQualified = (r) => typeof r.score === 'number' && r.score < 40;
@@ -231,35 +243,22 @@ dash.draw('storyCards', (el) => {
 });
 
 // Hide pay (demo mode). Starts OFF at every page load (pay shown); the button under the title turns it on. It masks pay on the screen only
-// (the Salary columns, the Average pay range tile, the Offers money columns and any dollar amount in lead notes and in the scan explainer).
+// Pay fields (the Salary columns, the Average pay range tile, the Offers money columns) sit in .jh-pay boxes that app.css hides under .jh-nopay.
+// Dollar amounts inside sentences (lead notes, the scan explainer) are replaced here, in the same step as the redraw, never on a later frame.
 // To remove it for good, delete this block.
 (function () {
   const root = document.querySelector('.jh');
   const title = document.getElementById('jh-title');
   if (!root || !title) return;
   jh.hidePay = false;
-  const PAY_FIELDS = ['salary', 'base_label', 'bonus_label', 'sign_on_label', 'first_year_label', 'range_label', 'equity_note'];
   const SCOPES = ['#leads', '#panel-newleads', '#panel-offers', '#panel-lane', '#jh-take'];
   const dash2 = String.fromCharCode(8211) + String.fromCharCode(8212);
   const MONEY = new RegExp('\\$\\s?\\d[\\d,]*(?:\\.\\d+)?(?:\\s?[kKmM]{1,2}\\b)?(?:\\s?(?:-|to|and|[' + dash2 + '])\\s?\\$?\\s?\\d[\\d,]*(?:\\.\\d+)?(?:\\s?[kKmM]{1,2}\\b)?)?', 'g');
   const MASK = '[pay hidden]';
   const saved = new Map();
-  let queued = false;
-  const maskCell = (td) => {
-    if (td.textContent === MASK) return;
-    td.dataset.payOrig = td.textContent;
-    td.textContent = MASK;
-  };
   const apply = () => {
-    queued = false;
+    root.classList.toggle('jh-nopay', jh.hidePay);
     if (!jh.hidePay) return;
-    root.querySelectorAll('table').forEach((t) => {
-      const idx = [];
-      Array.from(t.querySelectorAll('thead th')).forEach((h, i) => { if (PAY_FIELDS.indexOf(h.dataset.field) >= 0) idx.push(i); });
-      if (!idx.length) return;
-      t.querySelectorAll('tbody tr').forEach((tr) => { idx.forEach((i) => { if (tr.children[i]) maskCell(tr.children[i]); }); });
-    });
-    root.querySelectorAll('[data-field="pay_label"], [data-field="pay_avg_label"]').forEach(maskCell);
     saved.forEach((v, n) => { if (!n.isConnected) saved.delete(n); });
     SCOPES.forEach((sel) => {
       root.querySelectorAll(sel).forEach((scope) => {
@@ -268,7 +267,7 @@ dash.draw('storyCards', (el) => {
         while (w.nextNode()) {
           const n = w.currentNode;
           const p = n.parentNode;
-          if (p && /^(SCRIPT|STYLE|TEXTAREA)$/.test(p.nodeName)) continue;
+          if (p && (/^(SCRIPT|STYLE|TEXTAREA)$/.test(p.nodeName) || p.closest('.jh-pay'))) continue;
           MONEY.lastIndex = 0;
           if (MONEY.test(n.nodeValue)) hits.push(n);
         }
@@ -279,14 +278,11 @@ dash.draw('storyCards', (el) => {
   const reveal = () => {
     saved.forEach((v, n) => { if (n.isConnected) n.nodeValue = v; });
     saved.clear();
-    root.querySelectorAll('[data-pay-orig]').forEach((td) => { td.textContent = td.dataset.payOrig; delete td.dataset.payOrig; });
   };
-  const schedule = () => { if (jh.hidePay && !queued) { queued = true; requestAnimationFrame(apply); } };
   dash.draw('payToggleLabel', (el) => { el.textContent = jh.hidePay ? 'Pay is hidden. Click to show it' : 'Hide pay'; });
-  dash.draw('payFloor', (el) => { el.textContent = jh.hidePay ? 'your minimum' : '$170,000'; });
   const btn = document.getElementById('jh-hidepay');
-  if (btn) btn.addEventListener('click', () => { jh.hidePay = !jh.hidePay; if (jh.hidePay) apply(); else reveal(); dash.draw('payToggleLabel'); dash.draw('payFloor'); });
-  new MutationObserver(schedule).observe(root, { childList: true, subtree: true, characterData: true });
+  if (btn) btn.addEventListener('click', () => { jh.hidePay = !jh.hidePay; apply(); if (!jh.hidePay) reveal(); dash.draw('payToggleLabel'); });
+  new MutationObserver(apply).observe(root, { childList: true, subtree: true, characterData: true });
   apply();
 })();
 
@@ -335,7 +331,7 @@ dash.draw('interviewEmpty', (el) => {
 dash.draw('offerBody', (el) => {
   const rows = jh.okRows('offerview');
   if (!rows) { el.replaceChildren(); return; }
-  fillBody(el, rows, [{ f: 'company' }, { f: 'title' }, { f: 'status' }, { f: 'base_label' }, { f: 'bonus_label' }, { f: 'sign_on_label' }, { f: 'first_year_label' }, { f: 'range_label' }, { f: 'deadline_label', cls: (v) => (/\((today|[1-3] days? left)\)/.test(String(v)) ? 'jh-warn' : null) }, { f: 'equity_note', cls: () => 'jh-long' }], 'id');
+  fillBody(el, rows, [{ f: 'company' }, { f: 'title' }, { f: 'status' }, { f: 'base_label', widget: payCell('base_label') }, { f: 'bonus_label', widget: payCell('bonus_label') }, { f: 'sign_on_label', widget: payCell('sign_on_label') }, { f: 'first_year_label', widget: payCell('first_year_label') }, { f: 'range_label', widget: payCell('range_label') }, { f: 'deadline_label', cls: (v) => (/\((today|[1-3] days? left)\)/.test(String(v)) ? 'jh-warn' : null) }, { f: 'equity_note', cls: () => 'jh-long', widget: payCell('equity_note') }], 'id');
 });
 
 dash.draw('offerEmpty', (el) => {
@@ -478,7 +474,7 @@ dash.draw('newLeadsBody', (el) => {
   if (!rows) { el.replaceChildren(); return; }
   const pg = jh.paged(el, rows, 25);
   const tr = d3.select(el).selectAll('tr').data(pg.rows, (r) => r.id).join('tr').attr('data-key', (r) => r.id);
-  const cols = [{ f: 'score' }, { f: 'risk', widget: riskCell }, { f: 'company' }, { f: 'title' }, { f: 'salary' }, { f: 'location' }, { f: 'link', widget: leadLink }, { f: 'note', cls: () => 'jh-long' }];
+  const cols = [{ f: 'score' }, { f: 'risk', widget: riskCell }, { f: 'company' }, { f: 'title' }, { f: 'salary', widget: payCell('salary') }, { f: 'location' }, { f: 'link', widget: leadLink }, { f: 'note', cls: () => 'jh-long' }];
   tr.selectAll('td').data((r) => cols.map((c) => ({ c: c, r: r }))).join('td')
     .attr('class', (d) => (d.c.cls ? d.c.cls(d.r[d.c.f], d.r) : null))
     .each(function (d) {
@@ -526,14 +522,14 @@ dash.draw('leadsBody', (el) => {
       td.appendChild(s);
     } },
     { f: 'salary', cls: (v, r) => (r.pay_group === 'above' ? 'jh-ok' : null), widget: (td, r) => {
-      td.replaceChildren();
-      td.appendChild(document.createTextNode(r.salary || 'not shown'));
+      const box = payBox(td);
+      box.appendChild(document.createTextNode(r.salary || 'not shown'));
       if (r.pay_group !== 'above' && r.pay_group !== 'below') return;
       const s = document.createElement(r.pay_group === 'above' ? 'b' : 'div');
       s.className = 'jh-help';
       s.style.display = 'block';
       s.textContent = r.pay_cmp;
-      td.appendChild(s);
+      box.appendChild(s);
     } }, { f: 'location' },
     { f: 'link', widget: (td, r) => {
       td.replaceChildren();

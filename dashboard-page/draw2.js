@@ -53,6 +53,7 @@ function fillBody(el, rows, cols, key) {
     });
   pg.done();
 }
+window.fillBody = fillBody; // draw3.js uses it, and each file runs in its own scope
 const gradeCls = (v) => v === 'Met' ? 'jh-ok' : (v === 'Partial' ? 'jh-warn' : (v === 'Missing' ? 'jh-bad' : null));
 const long = () => 'jh-long';
 
