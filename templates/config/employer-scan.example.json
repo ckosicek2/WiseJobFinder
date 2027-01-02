@@ -1,5 +1,6 @@
 {
-  "note": "Filters for tools/scan-employers.ps1. Copy this file to config/employer-scan.json and edit it (the config folder is never pushed). All values are case-insensitive regexes (backslashes doubled for JSON). A title passes when it matches any title_ic regex, OR matches a title_seniority regex AND a title_domain regex. title_exclude rejects a title unless it also matches title_exclude_override. A job passes the location test when its location text matches locations_local, or it is remote (remote_words or the board's remote flag) and does not name a non-US place (non_us_words) unless it also matches us_words. Delete a key to use the built-in default. The scanner never writes this file.",
+  "note": "Filters for tools/scan-employers.ps1. Copy this file to config/employer-scan.json and edit it (the config folder is never pushed). All values are case-insensitive regexes (backslashes doubled for JSON). A title passes when it matches any title_ic regex, OR matches a title_seniority regex AND a title_domain regex. title_exclude rejects a title unless it also matches title_exclude_override. A job passes the location test when its location text matches locations_local, or it is remote (remote_words or the board's remote flag) and does not name a non-US place (non_us_words) unless it also matches us_words. Delete a key to use the built-in default. skip_boards lists board ids or site names never to read (exact text, not regexes). The scanner never writes this file.",
+  "skip_boards": [],
   "title_seniority": [
     "director",
     "head of",

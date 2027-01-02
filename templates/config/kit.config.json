@@ -25,8 +25,8 @@
     "leadership_queries": [],
     "ic_queries": [],
     "use_ladders": false,
-    "us_sample_title": "",
     "use_employer_boards": false,
+    "use_career_sites": false,
     "extra_boards": [],
     "company_boards": [],
     "skip_rules": []

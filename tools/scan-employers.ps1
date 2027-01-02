@@ -1,4 +1,4 @@
-# Reads employers' own public job-board APIs (Greenhouse, Lever, Ashby, SmartRecruiters, Workable) for the boards in
+# Reads employers' own public job-board APIs (Greenhouse, Lever, Ashby, SmartRecruiters, Workable; career sites on request) for the boards in
 # cache/employers/registry.json (built by tools/update-employer-registry.ps1) and keeps only senior leadership and
 # platform, delivery and program roles that match your filters, in your chosen locations or remote in the United States.
 # Keep this file ASCII-only.
@@ -15,6 +15,18 @@
 # routines/employer-candidates.tsv ("key|title|company", the shape tools/check-lead-duplicates.ps1 reads; overwritten each run).
 # Safety: every response is untrusted data. Only title, location, url, date and id fields are read; nothing is executed or followed.
 # Requests carry only the board id in the URL and the User-Agent 'job-search-board-reader/1.0'. Nothing about the user is sent.
+# Workday (-Ats workday, never in the default list, so run it as its own call): there is no open job feed, so this reads the job list each career
+# site publishes for search engines (the siteMap.xml named in its robots.txt; a site that is not named there, or is disallowed, is skipped).
+# The list is newest first and often stops at 100 jobs, so visit each board every few days. Titles and places come from the job's address;
+# a job whose title fits is then opened once to read its exact title, posting date, place and remote flag. No hidden search API is called.
+#   powershell -NoProfile -File tools/scan-employers.ps1 -Ats workday -Max 1200    # one third of the Workday boards, run nightly
+# Phenom and SuccessFactors (-Ats phenom,successfactors, also never in the default list): read the same way, from the site map on the employer's own
+# career site (named in robots.txt for Phenom, at /sitemap.xml for SuccessFactors) and only where robots.txt allows it. Their lists are not in date
+# order, so every fitting title is opened (up to 130 a board) and the date on the page decides.
+#   powershell -NoProfile -File tools/scan-employers.ps1 -Ats phenom,successfactors,radancy -Max 1000
+# Radancy is read the same way. The registry has no Radancy sites: add the ones you want to config/extra-employers.json (any system above works there too).
+# Employers in that file are read on every run that names their system.
+# Oracle is left out on purpose: its career sites publish no job list, only the internal address their own pages call.
 # Registry data (CC BY 4.0, career-ops-hq/career-ops) is credited in cache/employers/NOTICE.txt and in docs/EMPLOYER_SCAN.md.
 param(
     [int]$Max = 1500,
@@ -38,6 +50,7 @@ $chunkSize = 150
 
 # ---- config (defaults are the same as config/employer-scan.json) ----
 $cfg = @{
+    skip_boards = @()   # boards never to read, such as one you do not want read
     title_seniority = @('director', 'head of', 'vice president', '\bvp\b', '\bsvp\b', '\bavp\b', 'chief of staff', 'principal')
     title_domain = @('transformation', 'change management', 'operating model', 'organi[sz]ation(al)? effectiveness', 'organi[sz]ation(al)? design', 'enterprise agility', 'agile', 'ways of working', 'program', 'portfolio', '\bpmo\b', 'delivery', 'enablement', 'adoption', '\bai strategy', '\bai enablement', '\bai adoption', '\bai transformation', 'governance', 'continuous improvement', 'strategy (and|&) operations', 'business operations')
     title_ic = @('technical program manager', 'program manager.*ai', 'ai.*program manager')
@@ -65,6 +78,15 @@ $regFile = Join-Path $Root 'cache\employers\registry.json'
 if (-not (Test-Path -LiteralPath $regFile)) { Write-Host 'No registry. Run tools/update-employer-registry.ps1 first.'; exit 2 }
 $regParsed = ConvertFrom-Json -InputObject ([System.IO.File]::ReadAllText($regFile, [System.Text.Encoding]::UTF8))
 $registry = @($regParsed)
+if (@($cfg.skip_boards).Count -gt 0) { $registry = @($registry | Where-Object { @($cfg.skip_boards) -notcontains $_.board }) }
+# employers the registry does not list, added by hand; they are read on every run that names their system
+$extraKeys = @{}
+$extraFile = Join-Path $Root 'config\extra-employers.json'
+if (Test-Path -LiteralPath $extraFile) {
+    $exIn = ConvertFrom-Json -InputObject ([System.IO.File]::ReadAllText($extraFile, [System.Text.Encoding]::UTF8))
+    $known = @{}; foreach ($r in $registry) { $known["$($r.ats)|$($r.region)|$($r.board)"] = $true }
+    foreach ($e in @($exIn)) { $ek = "$($e.ats)|$($e.region)|$($e.board)"; $extraKeys[$ek] = $true; if (-not $known.ContainsKey($ek) -and @($cfg.skip_boards) -notcontains $e.board) { $registry += $e } }
+}
 $stateFile = Join-Path $Root 'cache\employers\scan-state.json'
 $state = @{}
 if (Test-Path -LiteralPath $stateFile) {
@@ -93,6 +115,7 @@ if ($Board) {
     $batch = @($registry | Where-Object { $Ats -contains $_.ats -and $_.board -ieq $Board })
     if ($batch.Count -eq 0) { Write-Host "Board '$Board' not found in the registry for ATS: $($Ats -join ', ')."; exit 2 }
 } else {
+    $g0 = New-Object System.Collections.ArrayList
     $g1 = New-Object System.Collections.ArrayList
     $g2 = New-Object System.Collections.ArrayList
     $g3 = New-Object System.Collections.ArrayList
@@ -100,6 +123,7 @@ if ($Board) {
     foreach ($r in $registry) {
         if ($Ats -notcontains $r.ats) { continue }
         $k = "$($r.ats)|$($r.region)|$($r.board)"
+        if ($extraKeys.ContainsKey($k)) { [void]$g0.Add($r); continue }
         if (-not $state.ContainsKey($k)) { [void]$g1.Add($r); continue }
         $s = $state[$k]
         $age = Get-AgeDays $s.last_scanned
@@ -108,11 +132,12 @@ if ($Board) {
         else { [void]$g3.Add([pscustomobject]@{ r = $r; ls = $s.last_scanned }) }
     }
     $ordered = New-Object System.Collections.ArrayList
+    foreach ($r in $g0) { [void]$ordered.Add($r) }
     foreach ($r in $g1) { [void]$ordered.Add($r) }
     foreach ($x in ($g2 | Sort-Object ls)) { [void]$ordered.Add($x.r) }
     foreach ($x in ($g3 | Sort-Object ls)) { [void]$ordered.Add($x.r) }
     $batch = @($ordered | Select-Object -First $Max)
-    Write-Host ("Registry boards in scope: {0}; never scanned: {1}; fit boards due: {2}; others: {3}; skipped after failures: {4}" -f ($g1.Count + $g2.Count + $g3.Count + $skipped), $g1.Count, $g2.Count, $g3.Count, $skipped)
+    Write-Host ("Registry boards in scope: {0}; never scanned: {1}; fit boards due: {2}; others: {3}; skipped after failures: {4}" -f ($g0.Count + $g1.Count + $g2.Count + $g3.Count + $skipped), $g1.Count, $g2.Count, $g3.Count, $skipped)
 }
 Write-Host "Batch size: $($batch.Count) board(s) (-Max $Max)."
 if ($DryRun) {
@@ -143,6 +168,7 @@ public class ScanFit {
 public class BoardResult {
     public string Status = "ok";   // ok | gone | timeout | throttled | badshape | error
     public int JobsTotal;
+    public int Capped;            // fitting titles on a site that has more of them than are opened in one visit
     public List<ScanFit> Fits = new List<ScanFit>();
 }
 public class ScanFilter {
@@ -184,6 +210,9 @@ public class ScanFilter {
         if (M(nonus, l)) return false;
         return true;
     }
+    public bool SaysRemote(string s) { return M(rem, s); }
+    public bool SaysUs(string s) { return M(us, s); }
+    public bool ClearlyForeign(string loc) { return M(nonus, loc) && !M(us, loc) && !M(chi, loc); }
     public bool DateOk(DateTime? posted) {
         if (!posted.HasValue) return true;
         return posted.Value >= DateTime.UtcNow.AddDays(-Days);
@@ -222,13 +251,15 @@ public static class BoardScanner {
         if (wait > TimeSpan.Zero) await Task.Delay(wait);
     }
 
-    static async Task<Resp> Fetch(string url) {
+    static async Task<Resp> Fetch(string url, string accept = null, string slotKey = null) {
         Resp r = new Resp();
-        string host = new Uri(url).Host;
+        string host = slotKey != null ? slotKey : new Uri(url).Host;
         for (int attempt = 0; attempt < 2; attempt++) {
             await Throttle(host);
             try {
-                using (HttpResponseMessage m = await client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead)) {
+                HttpRequestMessage rq = new HttpRequestMessage(HttpMethod.Get, url);
+                if (accept != null) rq.Headers.TryAddWithoutValidation("Accept", accept);
+                using (HttpResponseMessage m = await client.SendAsync(rq, HttpCompletionOption.ResponseHeadersRead)) {
                     r.Code = (int)m.StatusCode;
                     if (r.Code == 429 || r.Code == 503) {
                         if (attempt == 0) {
@@ -320,12 +351,299 @@ public static class BoardScanner {
         br.Fits.Add(f);
     }
 
+    // ---- Workday: published job list (sitemap), then the page of each job whose title fits ----
+    static Regex wdBoard = new Regex("^[a-z0-9][a-z0-9_-]*/wd[0-9]+/[A-Za-z0-9_-]+$", RegexOptions.IgnoreCase);
+    static Regex wdLoc = new Regex("<loc>\\s*([^<\\s]+/job/[^<\\s]+)\\s*</loc>", RegexOptions.IgnoreCase);
+    static Regex wdLd = new Regex("<script[^>]*application/ld\\+json[^>]*>(.*?)</script>", RegexOptions.IgnoreCase | RegexOptions.Singleline);
+    static Regex wdRemote = new Regex("\\b(fully|100%|permanently) remote\\b|\\bremote (role|position|opportunity|eligible|within the (us|u\\.s\\.|united states))\\b|\\bremote[ -]eligible\\b|\\bor remote\\b|\\bthis (role|position|job) is remote\\b|\\bwork from home (role|position)\\b", RegexOptions.IgnoreCase);
+    static Regex wdNotRemote = new Regex("\\b(not|isn't|no|non)[ -]+(a |an |eligible for |currently |fully )*(remote|work from home)\\b", RegexOptions.IgnoreCase);
+
+    // robots.txt must name this site's list and must not disallow it
+    // returns the list's address, or null. Some employers publish it on Workday's second host: wdN.myworkdaysite.com/recruiting/<tenant>/<site>/
+    static string WdMap(string robots, string site, string mapUrl, string mapUrl2) {
+        string named = null; bool star = false; bool inAgents = false;
+        foreach (string raw in robots.Split('\n')) {
+            string line = raw.Trim(); int c = line.IndexOf(':'); if (c < 0) continue;
+            string k = line.Substring(0, c).Trim().ToLowerInvariant(); string v = line.Substring(c + 1).Trim();
+            if (k == "sitemap") { if (string.Equals(v, mapUrl, StringComparison.OrdinalIgnoreCase) || (named == null && string.Equals(v, mapUrl2, StringComparison.OrdinalIgnoreCase))) named = v; continue; }
+            if (k == "user-agent") { if (!inAgents) star = false; if (v == "*") star = true; inAgents = true; continue; }
+            inAgents = false;
+            if (k == "disallow" && star && v != "" && ("/" + site + "/").StartsWith(v, StringComparison.OrdinalIgnoreCase)) return null;
+        }
+        return named;
+    }
+    // "Director--Change-Management---Operations" -> "Director, Change Management - Operations" (the address drops punctuation)
+    static string WdWords(string slug, string triple) {
+        string t = Uri.UnescapeDataString(slug).Replace("---", "\u0001").Replace("--", ", ").Replace("-", " ").Replace("\u0001", triple);
+        return Regex.Replace(t, "\\s+", " ").Trim();
+    }
+    static string WdPlace(string slug) {
+        string t = WdWords(slug, " - ");
+        t = Regex.Replace(t, "^([A-Z]{2}) - (.+)$", "$2, $1");
+        return Regex.Replace(t, "^(.*[a-z]) ([A-Z]{2})\\b(.*)$", "$1, $2$3");
+    }
+    static async Task<BoardResult> ScanWorkday(string board) {
+        BoardResult br = new BoardResult();
+        if (!wdBoard.IsMatch(board)) { br.Status = "badshape"; return br; }
+        string[] p = board.Split('/');
+        string origin = "https://" + p[0] + "." + p[1] + ".myworkdayjobs.com";
+        string root = origin + "/" + p[2] + "/";
+        string slot = "workday-" + p[1].ToLowerInvariant();   // all employers on one Workday data centre share the delay
+        Resp rb = await Fetch(origin + "/robots.txt", "text/plain", slot);
+        if (rb.Err != null) { br.Status = rb.Err; return br; }
+        string map = WdMap(rb.Body == null ? "" : rb.Body, p[2], root + "siteMap.xml", "https://" + p[1] + ".myworkdaysite.com/recruiting/" + p[0] + "/" + p[2] + "/siteMap.xml");
+        if (map == null) { br.Status = "notlisted"; return br; }
+        root = map.Substring(0, map.Length - "siteMap.xml".Length);
+        Resp sm = await Fetch(map, "application/xml", slot);
+        if (sm.Err != null) { br.Status = sm.Err; return br; }
+        string xml = sm.Body == null ? "" : sm.Body;
+        if (xml.IndexOf("<urlset", StringComparison.OrdinalIgnoreCase) < 0) { br.Status = "badshape"; return br; }
+        JavaScriptSerializer js = new JavaScriptSerializer(); js.MaxJsonLength = int.MaxValue; js.RecursionLimit = 64;
+        int opened = 0, old = 0; HashSet<string> seen = new HashSet<string>();
+        foreach (Match m in wdLoc.Matches(xml)) {
+            string url = WebUtility.HtmlDecode(m.Groups[1].Value);
+            if (!url.StartsWith(root + "job/", StringComparison.OrdinalIgnoreCase) || !seen.Add(url)) continue;
+            br.JobsTotal++;
+            if (opened >= 25 || old >= 3) continue;
+            string[] seg = url.Substring(root.Length + 4).Split('/');
+            string last = seg[seg.Length - 1]; int us = last.IndexOf('_'); if (us <= 0) continue;
+            string slug = last.Substring(0, us), id = last.Substring(us + 1);
+            string title = WdWords(slug, " - ");
+            if (!filt.TitleOk(title) && !filt.TitleOk(WdWords(slug, " & "))) continue;
+            string place = seg.Length > 1 ? WdPlace(seg[0]) : "";
+            if (filt.ClearlyForeign(place)) continue;
+            bool remote = false, foreign = false; DateTime? posted = null;
+            opened++;
+            Resp pg = await Fetch(url, "text/html", slot);
+            if (pg.Err == null) {
+                Match ld = wdLd.Match(pg.Body == null ? "" : pg.Body);
+                if (!ld.Success) continue;   // closed since the list was written
+                Dictionary<string, object> j = null;
+                try { j = D(js.DeserializeObject(ld.Groups[1].Value)); } catch (Exception) { }
+                if (j != null) {
+                    string rt = WebUtility.HtmlDecode(S(j, "title")); if (rt != "") title = rt;
+                    posted = ParseDate(S(j, "datePosted"));
+                    remote = string.Equals(S(j, "jobLocationType"), "TELECOMMUTE", StringComparison.OrdinalIgnoreCase);
+                    List<object> spots = new List<object>();
+                    if (j.ContainsKey("jobLocation")) { if (D(j["jobLocation"]) != null) spots.Add(j["jobLocation"]); else spots = L(j["jobLocation"]); }
+                    StringBuilder sb = new StringBuilder(place); int home = 0, away = 0;
+                    foreach (object o in spots) {
+                        Dictionary<string, object> lo = D(o); Dictionary<string, object> ad = D(lo != null && lo.ContainsKey("address") ? lo["address"] : null);
+                        string country = S(ad, "addressCountry"); string city = WebUtility.HtmlDecode(S(ad, "addressLocality"));
+                        if (country == "" || country == "US" || country.StartsWith("United States", StringComparison.OrdinalIgnoreCase)) home++; else away++;
+                        if (city != "" && !string.Equals(city, place, StringComparison.OrdinalIgnoreCase)) sb.Append("; ").Append(city);
+                    }
+                    foreign = away > 0 && home == 0;
+                    place = sb.ToString().Trim(' ', ';');
+                    string desc = WebUtility.HtmlDecode(S(j, "description"));
+                    if (!remote && (filt.SaysRemote(title) || wdRemote.IsMatch(desc)) && !wdNotRemote.IsMatch(title + ". " + desc)) { remote = true; place += " (posting text says remote)"; }
+                    else if (remote && !filt.SaysRemote(place)) place += " (marked remote, may be hybrid)";   // Workday sets the same mark on hybrid jobs
+                }
+                if (posted.HasValue && !filt.DateOk(posted)) { old++; continue; }
+                old = 0;
+            }
+            int before = br.JobsTotal;
+            Add(br, title, place, remote, foreign, posted, url, id);
+            br.JobsTotal = before;
+        }
+        return br;
+    }
+
+    // ---- Phenom and SuccessFactors: published job list (sitemap), then the page of each job whose title fits ----
+    // Neither list is in date order and its dates are not reliable, so every fitting title is opened (up to 130 a board) and the page's own date decides.
+    static Regex siteHost = new Regex("^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*\\.[a-z]{2,}$", RegexOptions.IgnoreCase);
+    static Regex smUrl = new Regex("<url>(.*?)</url>", RegexOptions.IgnoreCase | RegexOptions.Singleline);
+    static Regex smLoc = new Regex("<loc>\\s*(?:<!\\[CDATA\\[)?\\s*([^<\\s\\]]+)", RegexOptions.IgnoreCase);
+    static Regex smItem = new Regex("<item>(.*?)</item>", RegexOptions.IgnoreCase | RegexOptions.Singleline);
+    static Regex smLink = new Regex("<link>\\s*(?:<!\\[CDATA\\[)?\\s*([^<\\s\\]]+)", RegexOptions.IgnoreCase);
+    static Regex smMod = new Regex("<lastmod>\\s*([^<\\s]+)", RegexOptions.IgnoreCase);
+    static Regex usState = new Regex("-(A[LKZR]|C[AOT]|D[CE]|FL|GA|HI|I[ADLN]|K[SY]|LA|M[ADEINOST]|N[CDEHJMVY]|O[HKR]|PA|RI|S[CD]|T[NX]|UT|V[AT]|W[AIVY])(-[0-9]{5})?$");
+    static Regex smCountry = new Regex("^(.*,\\s*)?(US|USA|United States( of America)?)\\s*(,\\s*[0-9-]{5,10})?$", RegexOptions.IgnoreCase);
+    static Regex tagRx = new Regex("<[^>]+>");
+    class SiteJob { public string Url; public string Slug; public string Id; public string Order; public string Area; }
+
+    // the rules for every reader ("User-agent: *"); * is a wildcard and $ ends the path
+    static bool RobotsAllow(string robots, string path) {
+        bool star = false, inAgents = false; int best = -1; bool allow = true;
+        foreach (string raw in robots.Split('\n')) {
+            string line = raw.Trim(); int c = line.IndexOf(':'); if (c < 0 || line.StartsWith("#")) continue;
+            string k = line.Substring(0, c).Trim().ToLowerInvariant(); string v = line.Substring(c + 1).Trim();
+            if (k == "user-agent") { if (!inAgents) star = false; if (v == "*") star = true; inAgents = true; continue; }
+            if (k != "disallow" && k != "allow") continue;
+            inAgents = false;
+            if (!star || v == "" || v.Length < best) continue;
+            string rx = "^" + Regex.Escape(v).Replace("\\*", ".*"); if (rx.EndsWith("\\$")) rx = rx.Substring(0, rx.Length - 2) + "$";
+            if (Regex.IsMatch(path, rx)) { allow = k == "allow"; best = v.Length; }
+        }
+        return allow;
+    }
+    static bool OnHost(string url, string host) {
+        Uri u; return Uri.TryCreate(url, UriKind.Absolute, out u) && u.Scheme == "https" && string.Equals(u.Host, host, StringComparison.OrdinalIgnoreCase);
+    }
+    static bool SiteTitleOk(string slug) {
+        string t = WdWords(slug, " - ");
+        return filt.TitleOk(t) || filt.TitleOk(Regex.Replace(t, "\\bstrategy operations\\b", "strategy & operations", RegexOptions.IgnoreCase));
+    }
+    // the { } block that follows a key in a page's own script, cut out by counting braces outside quotes
+    static string Block(string t, string key) {
+        int p = t.IndexOf(key, StringComparison.Ordinal); if (p < 0) return null;
+        p = t.IndexOf('{', p + key.Length); if (p < 0) return null;
+        int depth = 0; bool q = false;
+        for (int i = p; i < t.Length; i++) {
+            char c = t[i];
+            if (q) { if (c == '\\') i++; else if (c == '"') q = false; }
+            else if (c == '"') q = true;
+            else if (c == '{') depth++;
+            else if (c == '}' && --depth == 0) return t.Substring(p, i - p + 1);
+        }
+        return null;
+    }
+    static string PlainText(string html) {
+        string t = Regex.Replace(html, "<(script|style)[^>]*>.*?</\\1>", " ", RegexOptions.IgnoreCase | RegexOptions.Singleline);
+        return Regex.Replace(WebUtility.HtmlDecode(tagRx.Replace(t, " ")), "\\s+", " ").Trim();
+    }
+    static async Task<BoardResult> ScanSite(string ats, string board) {
+        BoardResult br = new BoardResult();
+        if (!siteHost.IsMatch(board)) { br.Status = "badshape"; return br; }
+        string origin = "https://" + board;
+        Resp rb = await Fetch(origin + "/robots.txt", "text/plain");
+        if (rb.Err != null && rb.Code != 404) { br.Status = rb.Err; return br; }
+        string robots = rb.Body == null ? "" : rb.Body;
+        List<string> maps = new List<string>();
+        if (ats == "phenom") {
+            List<string> named = new List<string>();
+            foreach (string raw in robots.Split('\n')) { string line = raw.Trim(); if (line.StartsWith("sitemap:", StringComparison.OrdinalIgnoreCase)) { string v = line.Substring(8).Trim(); if (OnHost(v, board) && !named.Contains(v)) named.Add(v); } }
+            if (named.Count == 0) { br.Status = "notlisted"; return br; }
+            // one list per country and language: read the US and global ones, or the English ones when there is no such list
+            foreach (string v in named) if (Regex.IsMatch(v, "/(us|usa|global|na|northamerica|ww|worldwide)/en/", RegexOptions.IgnoreCase) || !Regex.IsMatch(v, "/[a-z]{2}/[a-z]{2}/", RegexOptions.IgnoreCase)) maps.Add(v);
+            if (maps.Count == 0) foreach (string v in named) if (v.IndexOf("/en/", StringComparison.OrdinalIgnoreCase) >= 0) maps.Add(v);
+            if (maps.Count > 8) maps = maps.GetRange(0, 8);
+        } else maps.Add(origin + "/sitemap.xml");   // Radancy and SuccessFactors keep it at the standard address and do not name it
+        List<SiteJob> jobs = new List<SiteJob>(); HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        Queue<string> todo = new Queue<string>(maps); int read = 0, good = 0; string firstErr = null;
+        while (todo.Count > 0 && read < 60) {
+            string mu = todo.Dequeue(); read++;
+            if (!RobotsAllow(robots, new Uri(mu).PathAndQuery)) { if (firstErr == null) firstErr = "notlisted"; continue; }
+            Resp sm = await Fetch(mu, "application/xml");
+            if (sm.Err != null) { if (firstErr == null) firstErr = sm.Err; continue; }
+            string xml = sm.Body == null ? "" : sm.Body;
+            if (xml.IndexOf("<sitemapindex", StringComparison.OrdinalIgnoreCase) >= 0) {
+                good++;
+                foreach (Match m in smLoc.Matches(xml)) { string v = WebUtility.HtmlDecode(m.Groups[1].Value); if (OnHost(v, board)) todo.Enqueue(v); }
+                continue;
+            }
+            // SuccessFactors publishes the same list in one of two shapes: a plain site map, or a job feed (items with a link)
+            bool feed = xml.IndexOf("<rss", StringComparison.OrdinalIgnoreCase) >= 0;
+            if (!feed && xml.IndexOf("<urlset", StringComparison.OrdinalIgnoreCase) < 0) { if (firstErr == null) firstErr = "badshape"; continue; }
+            good++;
+            foreach (Match m in (feed ? smItem : smUrl).Matches(xml)) {
+                Match lm = (feed ? smLink : smLoc).Match(m.Groups[1].Value); if (!lm.Success) continue;
+                string url = WebUtility.HtmlDecode(lm.Groups[1].Value); string mark = "/job/"; int at = url.IndexOf(mark, StringComparison.OrdinalIgnoreCase);
+                if (at < 0 || !OnHost(url, board)) continue;
+                string[] seg = url.Substring(at + mark.Length).TrimEnd('/').Split('/'); if (seg.Length < (ats == "radancy" ? 4 : 2)) continue;
+                SiteJob sj = new SiteJob(); sj.Url = url;
+                // Phenom: /job/<id>/<title>    SuccessFactors: /job/<City-Title-ST-zip>/<number>/
+                // Radancy: /job/<city>/<title>/<company>/<id>
+                bool idFirst = ats == "phenom";
+                sj.Id = ats == "radancy" ? seg[3] : idFirst ? seg[0] : seg[1]; sj.Slug = ats == "radancy" ? seg[1] : idFirst ? seg[1] : seg[0]; sj.Area = ats == "radancy" ? seg[0] : "";
+                if (!seen.Add(sj.Id)) continue;
+                br.JobsTotal++;
+                if (!SiteTitleOk(sj.Slug)) continue;
+                Match mm = smMod.Match(m.Groups[1].Value);
+                sj.Order = ats == "phenom" ? (mm.Success ? mm.Groups[1].Value : "") : sj.Id.PadLeft(20, '0');
+                jobs.Add(sj);
+            }
+        }
+        if (good == 0) { br.Status = firstErr == null ? "badshape" : firstErr; br.JobsTotal = 0; return br; }
+        jobs.Sort((x, y) => string.CompareOrdinal(y.Order, x.Order));
+        JavaScriptSerializer js = new JavaScriptSerializer(); js.MaxJsonLength = int.MaxValue; js.RecursionLimit = 64;
+        int opened = 0;
+        foreach (SiteJob sj in jobs) {
+            if (opened >= 130) { br.Capped = jobs.Count; break; }
+            if (!RobotsAllow(robots, new Uri(sj.Url).PathAndQuery)) continue;
+            opened++;
+            Resp pg = await Fetch(sj.Url, "text/html");
+            if (pg.Err != null || pg.Body == null) continue;
+            string title = "", place = "", desc = ""; DateTime? posted = null; bool remote = false; int home = 0, away = 0;
+            if (ats != "successfactors") {
+                Dictionary<string, object> j = null;
+                foreach (Match ld in wdLd.Matches(pg.Body)) {
+                    Dictionary<string, object> x = null; try { x = D(js.DeserializeObject(Regex.Replace(ld.Groups[1].Value, "[\\x00-\\x1f]", " "))); } catch (Exception) { }   // stray line breaks inside the text
+                    if (x != null && S(x, "@type") == "JobPosting") { j = x; break; }
+                }
+                // some employers leave that block empty or list only the main place in it; the page's own job record has the rest
+                Dictionary<string, object> rec = null;
+                try { string bl = Block(pg.Body, "\"jobDetail\":"); if (bl != null) { Dictionary<string, object> x = D(js.DeserializeObject(bl)); x = D(x != null && x.ContainsKey("data") ? x["data"] : null); rec = D(x != null && x.ContainsKey("job") ? x["job"] : null); } } catch (Exception) { }
+                if (j == null && rec == null) continue;   // closed since the list was written
+                if (j == null) { j = new Dictionary<string, object>(); j["title"] = S(rec, "title"); j["datePosted"] = S(rec, "postedDate"); j["description"] = S(rec, "description"); }
+                title = WebUtility.HtmlDecode(S(j, "title")); posted = ParseDate(S(j, "datePosted")); desc = PlainText(WebUtility.HtmlDecode(S(j, "description")));
+                remote = string.Equals(S(j, "jobLocationType"), "TELECOMMUTE", StringComparison.OrdinalIgnoreCase);
+                List<object> spots = new List<object>();
+                if (j.ContainsKey("jobLocation")) { if (D(j["jobLocation"]) != null) spots.Add(j["jobLocation"]); else spots = L(j["jobLocation"]); }
+                foreach (object o in spots) {
+                    Dictionary<string, object> lo = D(o); Dictionary<string, object> ad = D(lo != null && lo.ContainsKey("address") ? lo["address"] : null);
+                    string country = S(ad, "addressCountry");
+                    if (string.Equals(country, "Remote", StringComparison.OrdinalIgnoreCase)) { }   // Radancy writes the word in the country field
+                    else if (country == "" || smCountry.IsMatch(country)) home++; else away++;
+                    string one = (S(ad, "addressLocality") + ", " + S(ad, "addressRegion") + (country != "" ? ", " + country : "")).Trim(' ', ',');
+                    if (one != "" && place.IndexOf(one, StringComparison.OrdinalIgnoreCase) < 0) place += (place == "" ? "" : "; ") + one;
+                }
+                List<object> more = rec != null && rec.ContainsKey("multi_location") ? L(rec["multi_location"]) : new List<object>();
+                if (more.Count == 0 && rec != null && place == "") more.Add(rec);
+                foreach (object o in more) {
+                    Dictionary<string, object> lo = D(o); string cs = S(lo, "cityState"), country = S(lo, "country");
+                    string one = (cs + (country != "" ? ", " + country : "")).Trim(' ', ',');
+                    if (one == "" || place.IndexOf(cs == "" ? one : cs, StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                    if (country == "" || smCountry.IsMatch(country)) home++; else away++;
+                    place += (place == "" ? "" : "; ") + one;
+                }
+                if (place == "" && sj.Area != "") { place = WdPlace(sj.Area); if (Regex.IsMatch(place, "^united states$", RegexOptions.IgnoreCase)) { place = "United States"; home++; } }
+            } else {
+                if (pg.Body.IndexOf("schema.org/JobPosting", StringComparison.OrdinalIgnoreCase) < 0) continue;   // closed since the list was written
+                Match tm = Regex.Match(pg.Body, "<meta[^>]*property=\"og:title\"[^>]*content=\"([^\"]*)\"", RegexOptions.IgnoreCase);
+                title = tm.Success ? WebUtility.HtmlDecode(tm.Groups[1].Value).Trim() : WdWords(sj.Slug, " - ");
+                Match dm = Regex.Match(pg.Body, "itemprop=\"datePosted\"[^>]*content=\"([^\"]+)\"", RegexOptions.IgnoreCase);
+                if (dm.Success) {
+                    DateTime dt;
+                    if (DateTime.TryParseExact(Regex.Replace(dm.Groups[1].Value, " [A-Z]{2,5} (?=[0-9]{4}$)", " "), "ddd MMM dd HH:mm:ss yyyy", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out dt)) posted = dt; else posted = ParseDate(dm.Groups[1].Value);
+                }
+                string city = "", region = "";
+                foreach (Match m in Regex.Matches(pg.Body, "itemprop=\"(addressLocality|addressRegion|addressCountry|streetAddress)\"[^>]*content=\"([^\"]*)\"", RegexOptions.IgnoreCase)) {
+                    string k = m.Groups[1].Value.ToLowerInvariant(); string v = WebUtility.HtmlDecode(m.Groups[2].Value).Trim(); string one = "";
+                    if (k == "addresslocality") city = v; else if (k == "addressregion") region = v;
+                    else { if (smCountry.IsMatch(v)) home++; else if (k == "addresscountry" || Regex.IsMatch(v, ",\\s*[A-Z]{2}\\s*(,[^,]*)?$")) away++; one = k == "streetaddress" ? v : (city + ", " + region + ", " + v).Trim(' ', ','); city = ""; region = ""; }
+                    if (one != "" && place.IndexOf(one, StringComparison.OrdinalIgnoreCase) < 0) place += (place == "" ? "" : "; ") + one;
+                }
+                if (place == "") {   // newer pages show no address fields: use the one in the job's own address
+                    string sl = Uri.UnescapeDataString(sj.Slug); Match st = usState.Match(sl); place = WdWords(sj.Slug, " - ");
+                    if (st.Success) { home++; place += ", " + st.Groups[1].Value + ", United States"; } else if (!filt.SaysUs(place)) away++;
+                }
+                int ds = pg.Body.IndexOf("itemprop=\"description\"", StringComparison.OrdinalIgnoreCase); int de = ds < 0 ? -1 : pg.Body.IndexOf("id=\"footer", ds, StringComparison.OrdinalIgnoreCase);
+                if (ds >= 0) desc = PlainText("<" + (de > ds ? pg.Body.Substring(ds, de - ds) : pg.Body.Substring(ds)));
+            }
+            if (title == "") title = WdWords(sj.Slug, " - ");
+            if (!remote && place == "United States" && !filt.SaysRemote(title) && !wdNotRemote.IsMatch(desc)) { remote = true; place += " (no city given, confirm if remote)"; }
+            if (!remote && Regex.IsMatch(place, "(^|; )Virtual\\b", RegexOptions.IgnoreCase)) { remote = true; place += " (listed as virtual)"; }
+            if (!remote && (filt.SaysRemote(title) || wdRemote.IsMatch(desc)) && !wdNotRemote.IsMatch(title + ". " + desc)) { remote = true; place += " (posting text says remote)"; }
+            else if (remote && !filt.SaysRemote(place) && !place.EndsWith("(listed as virtual)") && !place.EndsWith("(no city given, confirm if remote)")) place += " (marked remote, may be hybrid)";
+            place = Regex.Replace(place, ",(\\s*,)+", ",");
+            int before = br.JobsTotal, had = br.Fits.Count;
+            Add(br, title, place, remote, away > 0 && home == 0, posted, sj.Url, sj.Id);
+            br.JobsTotal = before;
+            // the US and global lists can carry the same job under two numbers
+            if (br.Fits.Count > had) for (int i = 0; i < had; i++) if (br.Fits[i].Title == br.Fits[had].Title && br.Fits[i].Location == br.Fits[had].Location && br.Fits[i].Posted == br.Fits[had].Posted) { br.Fits.RemoveAt(had); break; }
+        }
+        return br;
+    }
+
     static async Task<BoardResult> ScanOne(string ats, string region, string board) {
         BoardResult br = new BoardResult();
         string b = Uri.EscapeDataString(board);
         JavaScriptSerializer js = new JavaScriptSerializer();
         js.MaxJsonLength = int.MaxValue;
         js.RecursionLimit = 64;
+        if (ats == "workday") return await ScanWorkday(board);
+        if (ats == "phenom" || ats == "successfactors" || ats == "radancy") return await ScanSite(ats, board);
         if (ats == "smartrecruiters") {
             int offset = 0;
             for (int page = 0; page < 3; page++) {
@@ -455,10 +773,11 @@ for ($off = 0; $off -lt $batch.Count; $off += $chunkSize) {
         $prev = $null; if ($state.ContainsKey($k)) { $prev = $state[$k] }
         if ($br -and $br.Status -eq 'ok') {
             $okCount++; $jobsSeen += $br.JobsTotal
+            if ($br.Capped -gt 0) { Write-Host ("  note: {0} has {1} fitting titles; only the first 130 were opened" -f $row.board, $br.Capped) }
             $state[$k] = @{ last_scanned = $today; jobs_total = [int]$br.JobsTotal; fit_count = [int]$br.Fits.Count; last_status = 'ok'; fails = 0 }
-            $prefix = @{ greenhouse = 'gh'; lever = 'lv'; ashby = 'ab'; smartrecruiters = 'sr'; workable = 'wk' }[[string]$row.ats]
+            $prefix = @{ greenhouse = 'gh'; lever = 'lv'; ashby = 'ab'; smartrecruiters = 'sr'; workable = 'wk'; workday = 'wd'; phenom = 'ph'; successfactors = 'sf'; radancy = 'rd' }[[string]$row.ats]
             foreach ($f in $br.Fits) {
-                $company = ([string]$row.name -replace '[|\n]', ' ').Trim(); if (-not $company) { $company = [string]$row.board }
+                $company = ([string]$row.name -replace '[|\r\n]', ' ').Trim(); if (-not $company) { $company = [string]$row.board }
                 [void]$found.Add([pscustomobject][ordered]@{ company = $company; title = $f.Title; location = $f.Location; url = $f.Url; ats = [string]$row.ats; board = [string]$row.board; posted = $f.Posted; found = $today; key = ("{0}-{1}-{2}" -f $prefix, $row.board, $f.Id) })
             }
         } else {
@@ -487,6 +806,8 @@ if (Test-Path -LiteralPath $todayFile) {
     try { $tparsed = ConvertFrom-Json -InputObject ([System.IO.File]::ReadAllText($todayFile, [System.Text.Encoding]::UTF8)); foreach ($c in @($tparsed)) { if ($c.url -and -not $mergedUrls.ContainsKey([string]$c.url)) { $mergedUrls[[string]$c.url] = $true; [void]$merged.Add($c) } } } catch { }
 }
 $newCount = 0; $keptCount = 0
+# a job page with no posting date would come back every time, so list it once only (SuccessFactors' newer pages have no date)
+$found = @($found | Where-Object { -not ($_.posted -eq '' -and @('phenom', 'successfactors', 'radancy') -contains $_.ats -and $seenUrls.ContainsKey($_.url) -and -not $mergedUrls.ContainsKey($_.url)) })
 foreach ($c in $found) {
     if ($mergedUrls.ContainsKey($c.url)) { continue }
     $mergedUrls[$c.url] = $true; $keptCount++
