@@ -1,5 +1,5 @@
 # Fetches the full text of ONE posting that tools/scan-employers.ps1 found, straight from the employer's public job feed
-# (Greenhouse, Lever, Ashby or SmartRecruiters), and saves it as a job file with the posting URL on the first line.
+# (Greenhouse, Lever, Ashby or SmartRecruiters; for the other systems, the public job page), and saves it as a job file with the posting URL on the first line.
 # It reads only the public posting; nothing about you is sent.
 #
 #   powershell -NoProfile -File tools/get-employer-posting.ps1 -Key gh-newsweek-4734141006 -Out jobs/newsweek-director-of-program-management-2026-12-16.md
@@ -23,6 +23,17 @@ if (-not $Candidates) {
 $all = Get-Content -LiteralPath $Candidates -Raw -Encoding UTF8 | ConvertFrom-Json
 $c = $all | Where-Object { $_.key -eq $Key } | Select-Object -First 1
 if (-not $c) { throw "Key not found in $Candidates : $Key" }
+
+# the { } block that follows a key in a page's own script, cut out by counting braces outside quotes
+function Get-PageBlock([string]$t, [string]$marker) {
+    $p = $t.IndexOf($marker); if ($p -lt 0) { return '' }
+    $p = $t.IndexOf('{', $p + $marker.Length); if ($p -lt 0) { return '' }
+    $depth = 0
+    foreach ($m in [regex]::Matches($t.Substring($p), '"(?:[^"\\]|\\.)*"|[{}]')) {
+        if ($m.Value -eq '{') { $depth++ } elseif ($m.Value -eq '}') { $depth--; if ($depth -eq 0) { return $t.Substring($p, $m.Index + 1) } }
+    }
+    return ''
+}
 
 function ConvertTo-PlainText([string]$html) {
     if (-not $html) { return '' }
@@ -71,6 +82,41 @@ switch ($ats) {
         $secs = @()
         foreach ($p in $r.jobAd.sections.PSObject.Properties) { if ($p.Value.text) { $secs += ("## " + $p.Value.title + "`n" + (ConvertTo-PlainText $p.Value.text)) } }
         $body = $secs -join "`n`n"
+    }
+    'workday' {
+        if ($c.url -notmatch '^https://([a-z0-9_-]+\.wd\d+\.myworkdayjobs\.com/[^/]+|wd\d+\.myworkdaysite\.com/recruiting/[^/]+/[^/]+)/job/') { throw "Not a Workday job page: $($c.url)" }
+        $wc = New-Object System.Net.WebClient
+        $wc.Encoding = [System.Text.Encoding]::UTF8
+        $wc.Headers['User-Agent'] = $headers['User-Agent']
+        $wc.Headers['Accept'] = 'text/html'
+        $page = $wc.DownloadString($c.url)
+        $ld = [regex]::Match($page, '(?is)<script[^>]*application/ld\+json[^>]*>(.*?)</script>')
+        if (-not $ld.Success) { throw "Posting $id is no longer on the Workday page (it may have closed)." }
+        $j = $ld.Groups[1].Value | ConvertFrom-Json
+        $body = ConvertTo-PlainText $j.description
+    }
+    { @('phenom', 'successfactors', 'radancy') -contains $_ } {
+        if ($board -notmatch '^[a-z0-9.-]+$' -or -not ([string]$c.url).StartsWith("https://$board/", [StringComparison]::OrdinalIgnoreCase) -or $c.url -notmatch '/job/') { throw "Not a job page on $board : $($c.url)" }
+        $wc = New-Object System.Net.WebClient
+        $wc.Encoding = [System.Text.Encoding]::UTF8
+        $wc.Headers['User-Agent'] = $headers['User-Agent']
+        $wc.Headers['Accept'] = 'text/html'
+        $page = $wc.DownloadString($c.url)
+        $html = ''
+        if ($ats -ne 'successfactors') {
+            foreach ($m in [regex]::Matches($page, '(?is)<script[^>]*application/ld\+json[^>]*>(.*?)</script>')) {
+                try { $j = [regex]::Replace($m.Groups[1].Value, '[\x00-\x1f]', ' ') | ConvertFrom-Json; if ($j.'@type' -eq 'JobPosting') { $html = [string]$j.description; break } } catch { }
+            }
+            if (-not $html) { $b = Get-PageBlock $page '"jobDetail":'; if ($b) { try { $html = [string]($b | ConvertFrom-Json).data.job.description } catch { } } }
+        } else {
+            $p0 = $page.IndexOf('itemprop="description"')
+            if ($p0 -ge 0) {
+                $p1 = $page.IndexOf('id="footer', $p0); if ($p1 -lt 0) { $p1 = $page.Length }
+                $html = [regex]::Replace('<' + $page.Substring($p0, $p1 - $p0), '(?is)<(script|style)[^>]*>.*?</\1>', ' ')
+            }
+        }
+        if (-not $html) { throw "Posting $id is no longer on the page (it may have closed)." }
+        $body = ConvertTo-PlainText ([regex]::Replace($html, '<[^<>]*$', ''))
     }
     default { throw "ATS not supported by this helper: $ats" }
 }

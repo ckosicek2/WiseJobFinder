@@ -42,7 +42,7 @@ Ask these in groups of two or three and record the answers. Offer a default for 
 5. **Schedule**: what time overnight the scan should run in their time zone (default 2 a.m.). Write `scan.schedule` ("every day at 2 a.m.") and `scan.cron` (for example `0 2 * * *`).
 6. **How strictly to count years of experience.** Explain: with the strict reading (the default), a role counts toward a "years of X" requirement only when its own resume lines show X; project, program or delivery roles that never mention X earn no years, so scores are lower but harder to inflate. With the standard reading, adjacent roles count for related disciplines. If they choose standard, edit the "Strict reading" bullet in `rubric.md` (under "Experience-years math") to say adjacent roles count pro-rata, and keep everything else in it.
 7. **Skip rules**: kinds of roles they never want (for example "sales", "pure software engineering", "roles below senior level", "onsite outside my area"). Write them as short sentences in `scan.skip_rules`.
-8. **Extra sources** (optional): other boards they check (a local tech job board) in `scan.extra_boards`, and company career pages they care about (one URL each) in `scan.company_boards`. Explain that LinkedIn public search is always used.
+8. **Extra sources** (optional): other boards they check (a local tech job board) in `scan.extra_boards`, and company career pages they care about (one URL each) in `scan.company_boards`. Explain that LinkedIn public search is always used. Offer the two switches that read employers' own sites, both off by default: `scan.use_employer_boards` (about 21,000 public job feeds) and `scan.use_career_sites` (about 5,500 larger employers' career sites); `docs/EMPLOYER_SCAN.md` explains both.
 
 ## 4. The bullet bank
 

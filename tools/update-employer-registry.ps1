@@ -9,7 +9,7 @@
 # https://github.com/career-ops-hq/career-ops (attribution is written to cache/employers/NOTICE.txt).
 # Output rows: {ats, region, board, name, careers_url}; retired rows are skipped; deduped on careers_url.
 param(
-    [string[]]$Ats = @('greenhouse', 'lever', 'ashby', 'smartrecruiters', 'workable'),
+    [string[]]$Ats = @('greenhouse', 'lever', 'ashby', 'smartrecruiters', 'workable', 'workday', 'phenom', 'successfactors'),
     [string]$Root
 )
 $ErrorActionPreference = 'Stop'
@@ -65,6 +65,7 @@ foreach ($p in $paths) {
         try { $o = $ln | ConvertFrom-Json } catch { continue }
         if (-not $o -or -not $o.board) { continue }
         if ($o.retired -eq $true) { continue }
+        if ($atsName -eq 'workday' -and $o.workday_host -ne 'jobs') { continue }   # the other Workday address style publishes no job list
         $url = [string]$o.careers_url
         if (-not $url) { $url = "$($o.ats)|$($o.region)|$($o.board)" }
         if ($seen.ContainsKey($url)) { continue }

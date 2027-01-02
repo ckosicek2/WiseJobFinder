@@ -4,20 +4,46 @@ Finds senior leadership and platform, delivery or program roles at employers who
 
 ## Tools
 
-1. `tools/update-employer-registry.ps1 [-Ats greenhouse,lever,ashby,smartrecruiters,workable]`
+1. `tools/update-employer-registry.ps1 [-Ats greenhouse,lever,ashby,smartrecruiters,workable,workday,phenom,successfactors]`
    Lists `employers/boards/<ats>/*.ndjson` in the public career-ops repository (GitHub API), downloads those files to `cache/employers/registry/<ats>/`, and writes `cache/employers/registry.json` (`ats, region, board, name, careers_url`; retired rows skipped, deduped on `careers_url`) plus `cache/employers/NOTICE.txt`. Safe to re-run (overwrites). Run it now and then (monthly) to pick up new employers.
 
 2. `tools/scan-employers.ps1 [-Max 1500] [-Ats ...] [-Board <id>] [-Concurrency 8] [-DelayMs 150] [-Days 14] [-DryRun]`
    Scans a rotating batch of boards from the registry through each employer's public job-feed API, filters the postings, and writes:
    - `cache/employers/candidates-YYYY-MM-DD.json` (`company, title, location, url, ats, board, posted, found, key`), merged with any earlier file of the same day and deduped on `url`;
-   - `routines/employer-candidates.tsv` (overwritten each run): `key|title|company`, one line per candidate in today's file. Feed it to `tools/check-lead-duplicates.ps1 -Candidates routines/employer-candidates.tsv` so only NEW postings are opened and scored. Keys use the prefixes `gh-`, `lv-`, `ab-`, `sr-`, `wk-`.
+   - `routines/employer-candidates.tsv` (overwritten each run): `key|title|company`, one line per candidate in today's file. Feed it to `tools/check-lead-duplicates.ps1 -Candidates routines/employer-candidates.tsv` so only NEW postings are opened and scored. Keys use the prefixes `gh-`, `lv-`, `ab-`, `sr-`, `wk-`, `wd-`, `ph-`, `sf-`, `rd-`.
    `-DryRun` shows what would be scanned and makes no network call. `-Board` scans one board id (use with `-Ats`).
 
 3. `tools/get-employer-posting.ps1 -Key <key> -Out jobs/<name>.md`
-   Fetches the full text of one candidate from the employer's public feed (Greenhouse, Lever, Ashby or SmartRecruiters) and saves it as a job file with the URL on the first line, plus any pay range the feed shows. Run `tools/check-posting.ps1` on it before it is scored.
+   Fetches the full text of one candidate from the employer's public feed (Greenhouse, Lever, Ashby or SmartRecruiters) or, for the career sites below, the public job page, and saves it as a job file with the URL on the first line, plus any pay range the feed shows. Run `tools/check-posting.ps1` on it before it is scored.
 
 4. `tools/list-missing-resumes.ps1 [-Min 70] [-Max 5] [-Json]`
    Lists scored leads at or above the minimum that have no tailored resume saved yet, so a short or failed night is caught up the next night.
+
+## Employer career sites: Workday, Phenom, SuccessFactors, Radancy (optional)
+
+Many larger employers are not on the five systems above. Set `scan.use_career_sites` to true in `config/kit.config.json` to have the nightly scan read their career sites too. Run `tools/update-employer-registry.ps1` once first, so the list includes them. They are never in the default `-Ats` list: run each call below on its own, after the other scan, never two at once (parallel scans time out).
+
+What is read, and what is not:
+
+- Only the job list a career site publishes for search engines (its site map), then the public page of each job whose title fits. Internal search addresses are never called.
+- `robots.txt` is read first. Anything it disallows is skipped. A Workday or Phenom site that does not name its list there is counted as `notlisted` and left alone.
+- To leave a site out, put its `board` value in `skip_boards` in `config/employer-scan.json`.
+
+**Workday:** `tools/scan-employers.ps1 -Ats workday -Max 1200` (about 3,500 sites)
+
+- The list is newest first and often stops at the newest 100 jobs, so visit each site every few days. At most 25 fitting jobs are opened per site, stopping after 3 in a row older than `-Days`.
+- The remote mark is also set on hybrid jobs. Such a location ends "(marked remote, may be hybrid)".
+- A job with several locations may show only its main one, so a local option can be missed.
+
+**Phenom, SuccessFactors and Radancy:** `tools/scan-employers.ps1 -Ats phenom,successfactors,radancy -Max 1000` (about 330 Phenom and 1,630 SuccessFactors sites)
+
+- These lists are not in date order, so every fitting title is opened (up to 130 per site; the run names any site with more) and the date on the page decides.
+- Some SuccessFactors pages show no posting date. Such a job is listed once only, not every night.
+- Location notes to confirm on the page: "(posting text says remote)", "(marked remote, may be hybrid)", "(listed as virtual)", "(no city given, confirm if remote)".
+
+**Employers the list does not have:** copy `templates/config/extra-employers.example.json` to `config/extra-employers.json` and give `ats`, `region`, `board`, `name` and `careers_url` for each. For Phenom, SuccessFactors and Radancy, `board` is the career site's host name. Only a site on a system this tool already reads will work. The registry has no Radancy sites, so Radancy reads only what you add. These employers are read on every run that names their system.
+
+**Not read:** Oracle career sites publish no job list, only the internal address their own pages call, so they are left out. Open such an employer's page through `scan.company_boards` instead.
 
 ## Config
 
